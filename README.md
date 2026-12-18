@@ -12,6 +12,13 @@ dependency on Nexus or any hosted service. The only model it uses is a local voi
 (Qwen3-TTS CustomVoice), which runs on your machine and costs nothing; the picture is
 drawn by code. It runs offline once its dependencies are installed.
 
+## Start here
+
+Want your coding agent to walk you through it? Paste the prompt in
+[`START_HERE.md`](START_HERE.md) into Claude Code (or another coding agent). It
+clones this repo and raceway, interviews you about the story, models and look,
+and runs a race for you.
+
 ## Requirements
 
 - Python 3.12+, [`uv`](https://docs.astral.sh/uv/), and `ffmpeg` on `PATH`
@@ -110,6 +117,18 @@ copy of `studio/`, the demo series and the example episode), enforces a budget, 
 each lane's `episode.mp4` with the studio QA. Raceway routes its model calls through
 [Fireworks Nexus](https://fireworks.ai/) for routing and list-price spend metering; studio
 does not need Nexus to run.
+
+### Make it your own
+
+Copy `raceway-pack/shorts/` to your own folder and edit the copy — leave the
+repo untouched. The main file to change is `world/series/demo/series.yaml`:
+rewrite `look`, `lens`, `palette`, `cast` and `sets` for your own aesthetic,
+but keep `grid: [180, 320]` and the series name `demo` (the brief and gate
+expect it). You can also adjust `brief.md` wording, keeping its pipeline
+commands and hard rules. Pass the copy with `--task path/to/your-pack`.
+
+The race lanes use the free mock voice, so a race costs only the models' own
+tokens.
 
 When `studio/` changes, re-copy it into `raceway-pack/shorts/world/studio/` so the pack's
 lanes run the current pipeline.
