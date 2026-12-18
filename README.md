@@ -100,8 +100,8 @@ direct an episode, use the separate **raceway** harness
 
 ```sh
 cd ../raceway
-uv run raceway doctor --task ../video_director/raceway-pack/shorts
-uv run raceway run "<idea>" --task ../video_director/raceway-pack/shorts \
+uv run raceway doctor --task ../ainimated/raceway-pack/shorts
+uv run raceway run "<idea>" --task ../ainimated/raceway-pack/shorts \
   --models 'model-a[1m],model-b[1m]' --budget 2 --yes
 ```
 
