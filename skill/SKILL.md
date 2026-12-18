@@ -1,6 +1,6 @@
 ---
 name: shorts-studio
-description: Make a vertical pixel-art short film from a true story, drawn entirely by code. Use when writing, planning, drawing or finishing an episode in the video_director repo — script, sources, plan.yaml, per-episode scene code, render, captions, sound and QA.
+description: Make a vertical pixel-art short film from a true story, drawn entirely by code. Use when writing, planning, drawing or finishing an episode in the ainimated repo — script, sources, plan.yaml, per-episode scene code, render, captions, sound and QA.
 ---
 
 # Shorts studio

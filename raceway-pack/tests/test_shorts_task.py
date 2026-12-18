@@ -1,13 +1,13 @@
 """The shorts task pack, end to end: seed a workspace and pass its own gate.
 
-This pack lives outside the raceway repo (in video_director), so its smoke
+This pack lives outside the raceway repo (in ainimated), so its smoke
 test does too. If the example episode, its scene code, the gate or the brief
 drifts out of sync, this fails. It runs ``uv sync`` and the full pipeline in a
 temporary workspace (ffmpeg required) and never calls a model.
 
 Run it from the raceway repo so its venv supplies the engine:
 
-    cd ../raceway && uv run pytest ../video_director/raceway-pack/tests
+    cd ../raceway && uv run pytest ../ainimated/raceway-pack/tests
 """
 
 from __future__ import annotations
