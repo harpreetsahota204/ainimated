@@ -96,7 +96,7 @@ with an optional natural-language `instruct:`. Each shot names its `speaker:` (d
 
 Studio itself does not call any hosted model. To compare how different coding models
 direct an episode, use the separate **raceway** harness
-(https://github.com/harpretsahota204/raceway) with the task pack in this repo:
+(https://github.com/harpreetsahota204/raceway) with the task pack in this repo:
 
 ```sh
 cd ../raceway
