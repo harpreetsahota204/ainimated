@@ -1,0 +1,82 @@
+# 000-smoke: a 10-second test episode that exercises every stage for free.
+# Not a film. If this plan stops validating, the pipeline broke.
+#
+# Narration (21 words, ~8 s):
+#   A baker swore her bread could not burn. But the oven disagreed.
+#   So she sold the charcoal loaves anyway.
+
+series: shorts
+fps: 24
+budget_usd: 1.00
+lead_in: 0.3
+tail: 1.0
+
+voices:
+  narrator:
+    speaker: ryan
+    instruct: "Talk naturally and conversationally, like telling a friend a funny story."
+
+cast:
+  baker:
+    name: Rosa
+    block: >
+      A stout woman in her sixties with warm olive skin (#B9835A), grey hair in a tight bun and
+      flour on her forearms. White apron over a teal (#2EC4B6) dress, sleeves rolled to the elbow.
+
+sets:
+  bakery: >
+    A small village bakery at dawn: a brick bread oven glowing burnt orange (#E2571F), a long
+    wooden counter, shelves of loaves, one window.
+  market: >
+    A narrow market street in morning light, a wooden stall with a striped awning, cobbles.
+
+takes:
+  - id: T1
+    set: bakery
+    join_out: {type: whip, frames: 4}
+    shots:
+      - id: S1
+        words: "A baker swore her bread could not burn."
+        idea: "the boast"
+        camera: "slow push in on Rosa"
+        cast: [baker, host]
+        pins:
+          - at: {word: baker}
+            shot: >
+              Medium shot. Rosa stands at the counter, arms folded, chin up, proud. Behind her
+              the oven mouth is open. Through the window, the host leans on the sill outside,
+              small in frame and easy to miss.
+          - at: {word: burn}
+            shot: Close on Rosa's face, one eyebrow raised, utterly sure of herself.
+            close: true
+            cast: [baker]
+        sfx:
+          - {at: {word: burn}, cue: sting}
+      - id: S2
+        words: "But the oven disagreed."
+        idea: "the turn"
+        camera: "whip to the oven"
+        cast: [baker]
+        pins:
+          - at: {word: oven}
+            shot: >
+              The oven belches black smoke; Rosa, in the foreground, turns with her mouth open
+              in shock.
+        sfx:
+          - {at: {word: disagreed}, cue: whoosh}
+  - id: T2
+    set: market
+    shots:
+      - id: S3
+        words: "So she sold the charcoal loaves anyway."
+        idea: "the payoff"
+        camera: "pull back to reveal a queue"
+        cast: [baker, host]
+        pins:
+          - at: {word: sold}
+            shot: >
+              Rosa behind her stall, proudly holding up a burnt-black loaf to a customer.
+          - at: {word: anyway}
+            shot: >
+              Wide shot: a long queue of customers in front of the stall, the host among them
+              holding a burnt loaf.

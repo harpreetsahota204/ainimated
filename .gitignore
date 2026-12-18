@@ -1,0 +1,18 @@
+# Generated, cached, disposable
+build/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
+
+# Media and paid outputs are never versioned
+*.mp4
+*.mov
+*.wav
+*.aiff
+*.m4a
+cache/
+
+# Race outputs: seeded lane workspaces, transcripts and reports
+runs/

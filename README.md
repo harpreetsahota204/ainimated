@@ -1,0 +1,115 @@
+# ainimated
+
+*pronounced "animated" — the AI is silent.*
+
+The shorts studio: turns one true story into a vertical (1080x1920) pixel-art short film,
+drawn entirely by code. An episode carries its own scene code; a small Python package —
+`studio` — does the voice, timing, frame validation, upscaling, captions, sound and QA
+around it.
+
+Studio is **standalone and self-contained**. It has no API keys, no account and no
+dependency on Nexus or any hosted service. The only model it uses is a local voice model
+(Qwen3-TTS CustomVoice), which runs on your machine and costs nothing; the picture is
+drawn by code. It runs offline once its dependencies are installed.
+
+## Requirements
+
+- Python 3.12+, [`uv`](https://docs.astral.sh/uv/), and `ffmpeg` on `PATH`
+- For the real voice (`--spend`): `uv sync --extra voice`, which pulls in
+  `qwen-tts`, `soundfile`, `torch` and `faster-whisper`. The provider defaults to
+  Apple Silicon (`mps`); on other hardware pass `device="cpu"` when constructing
+  `QwenTTSProvider`. Without the extra, `studio voice --mock` gives a free stand-in voice
+  and the whole pipeline still runs.
+
+## Layout
+
+```
+studio/            the pipeline: Python package + `studio` CLI
+  plan.py          schema of an episode's single planning file (plan.yaml)
+  series.py        schema of a series (look, grid, palette, cast, sets)
+  clock.py         plan + measured voice word timings -> build/clock.json (the only time source)
+  voice.py         per-shot narration: mock stand-in or local TTS + word timings
+  providers/       gateway providers (qwen_tts.py: Qwen3-TTS CustomVoice, 9 preset speakers)
+  render.py        validates logical frames (180x320, one per film frame), 6x nearest upscale
+  finish.py        burns captions, mixes sound, encodes episode.mp4
+  captions.py      caption timing/wrapping; pixelfont.py: 5x7 bitmap font
+  sound.py         cue synthesis, voice ducking, -14 LUFS loudnorm
+  qa.py            format / motion / audio checks -> build/qa.json
+  transcribe.py    faster-whisper word timings (optional `voice` extra)
+  gateway.py, cache.py, ledger.py   the only path to model calls (dry-run, cache, ledger)
+  cli.py           `studio check | voice | clock | render | finish | qa | spend`
+series/shorts/     the series: look contract, grid, palette, recurring cast and sets
+episodes/000-smoke/ working reference episode: plan and scenes/render.py
+raceway-pack/shorts/ task pack for the raceway harness (brief, gate, world with a studio copy)
+skill/             the shorts-studio skill (symlinked to ~/.claude/skills/shorts-studio)
+tests/             pytest suite for the pipeline
+```
+
+## Install and test
+
+```sh
+uv sync                              # base deps (pydantic, pyyaml, pillow, numpy)
+uv sync --extra voice                # adds faster-whisper, qwen-tts, soundfile
+uv run pytest
+uv run ruff check studio tests
+```
+
+## Make an episode
+
+An episode is a folder `episodes/<name>/` with `script.md`, `sources.md`, `plan.yaml`, and
+`scenes/` — scene code in any language. Run from the repo root:
+
+```sh
+uv run studio check  episodes/<name>                  # validate plan against series
+uv run studio voice  episodes/<name> --mock           # free stand-in voice
+uv run studio voice  episodes/<name> --spend          # real local TTS (dry-run without --spend)
+uv run studio clock  episodes/<name>                  # -> build/clock.json
+# run episodes/<name>/scenes/ ... -> build/frames/*.png or build/logical.mp4 at 180x320
+uv run studio render episodes/<name>                  # check grid + count, 6x nearest -> build/picture.mp4
+uv run studio finish episodes/<name>                  # captions + sound -> episodes/<name>/episode.mp4
+uv run studio qa     episodes/<name>                  # format / motion / audio; exits 1 on failure
+```
+
+`episodes/000-smoke/` is the reference: read its `plan.yaml` and `scenes/render.py`.
+
+## Who does what
+
+- **The agent (following the skill)** does the creative work: research, script, narration,
+  `plan.yaml` (shots, pins, sound cues, voices, cast, sets), and the scene code that draws
+  every frame. It may use any language or stack.
+- **`studio`** does everything deterministic or mechanical: voice synthesis, the clock,
+  frame-contract checks, nearest upscale and encode, captions, sound mix, QA numbers,
+  caching and budget. It imposes format and timing, not aesthetics.
+- **You** approve gates: script before drawing, film after watching.
+
+Scene code reads `build/clock.json` and writes 180x320 frames, one per film frame, to
+`build/frames/*.png` or `build/logical.mp4`. Never draw at 1080x1920; the pipeline upscales.
+
+## Voices
+
+`plan.yaml` has a `voices:` block; each entry picks one of nine preset speakers
+(`vivian`, `serena`, `uncle_fu`, `dylan`, `eric`, `ryan`, `aiden`, `ono_anna`, `sohee`)
+with an optional natural-language `instruct:`. Each shot names its `speaker:` (default
+`narrator`). There is no fixed default speaker — the episode's author chooses.
+
+## Racing models on the studio (optional)
+
+Studio itself does not call any hosted model. To compare how different coding models
+direct an episode, use the separate **raceway** harness
+(https://github.com/harpretsahota204/raceway) with the task pack in this repo:
+
+```sh
+cd ../raceway
+uv run raceway doctor --task ../video_director/raceway-pack/shorts
+uv run raceway run "<idea>" --task ../video_director/raceway-pack/shorts \
+  --models 'model-a[1m],model-b[1m]' --budget 2 --yes
+```
+
+Raceway runs each model in a sandboxed lane seeded from `raceway-pack/shorts/world/` (a
+copy of `studio/`, the demo series and the example episode), enforces a budget, and checks
+each lane's `episode.mp4` with the studio QA. Raceway routes its model calls through
+[Fireworks Nexus](https://fireworks.ai/) for routing and list-price spend metering; studio
+does not need Nexus to run.
+
+When `studio/` changes, re-copy it into `raceway-pack/shorts/world/studio/` so the pack's
+lanes run the current pipeline.

@@ -1,0 +1,51 @@
+# Shorts: the series identity. Every episode inherits this file unchanged.
+# Schema: studio/series.py. Edit here, never per episode, so the channel keeps one look.
+
+# Pixel art animation: every frame is drawn on a low-resolution grid of visible square
+# pixels and upscaled nearest-neighbour. "8-bit" here is the aesthetic, not a
+# hardware palette limit: any colour is allowed, and shading/gradients are faked with
+# checkerboard or patterned pixel dither rather than smooth blends. This block is the style
+# contract; per-episode scene code in any language draws to it.
+look: >
+  Pixel art animation. Every frame is drawn on the logical grid below (one logical pixel is one
+  visible square) and shown upscaled by an integer factor with nearest-neighbour only: no
+  anti-aliasing, no blur, no smooth resampling. Shading and gradients are faked with
+  checkerboard and patterned pixel dots, never smooth colour blends. Any colour may be used;
+  the palette below is the house accent set, not a limit. Crisp pixel edges, flat colour
+  blocks, bitmap type only; no photographic or vector-smooth shapes. Motion is animated on
+  twos (12 poses per second on a 24 fps timeline) for characters and poses; camera moves and
+  dither transitions may use every frame.
+
+lens: >
+  Close shots are their own pixel composition, not a blurred background: a larger character
+  sprite, a simpler background of two or three values, and a dither gradient behind the
+  subject so the face reads on a phone.
+
+# The logical pixel grid; the pipeline upscales it to the plan's output size (1080x1920 is 6x).
+grid: [180, 320]
+
+# The house colours (not a lock: any colour may be used).
+palette:
+  orange: "#E2571F"
+  teal: "#2EC4B6"
+  magenta: "#D6286E"
+  charcoal: "#252425"
+
+# The series cast. Swap these blocks for your own channel's recurring characters; an episode
+# can add one-off characters under `cast:` in its plan.yaml.
+cast:
+  host:
+    name: the host
+    # Clothing hexes sit a step above the scenes' darkest tone (#1A1418) so an all-black
+    # outfit doesn't vanish at night.
+    block: >
+      A man in his forties with medium warm brown skin (#C98062), brown and not orange,
+      and a solid, sturdy build, not heavy. A short, neatly trimmed salt-and-pepper beard that follows the
+      jawline: silver-white at the chin, darker grey on the cheeks, with a dark grey moustache;
+      skin shows above the beard line. Thin dark rectangular glasses with fine, wire-weight
+      frames, not thick ones. A black six-panel baseball cap (#2C2A2E) with a curved brim, worn
+      forward, hair short and grey at the sides. A black zip-up hoodie (#302E33) with the hood
+      down, an open front zip and two grey drawstrings, over a black crew-neck t-shirt
+      (#28262B). Black joggers (#2A282D) and black sneakers (#1F1D21). A round black smartwatch
+      on the left wrist. A calm, slightly curious expression, never grumpy; often rests his chin
+      on his fist. He is a quiet cameo: present, never the focus of the shot.
