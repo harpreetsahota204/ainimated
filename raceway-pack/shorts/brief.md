@@ -48,14 +48,22 @@ quiet, high-contrast place for any important text. Do not use full-frame animate
 satisfy the motion check.
 
 Retain review evidence under `episodes/race/build/review/`: a delivery-resolution `poster.png`,
-one settled full-resolution still per pin under `pins/`, contact sheets with a tile manifest,
-an `overview.png` rhythm sheet, and frame strips under `transitions/` for every take join. Check
-that no face, name, or important numeral is occluded and that every major reveal has a settled
-read hold. The `shorts-studio` skill's `look.md` and `qa.md` references give the detailed contract.
+one settled delivery-resolution still per pin under `pins/` (named by shot and pin), `sheet_*.png`
+contact sheets plus `manifest.txt` (one line per tile: `<shot>.<pin> frame <n>`), an
+`overview.png` rhythm sheet, and frame strips under `transitions/` for every take join. The gate
+rejects missing, blank, unreadable, wrong-size, or duplicated poster and pin stills, and it
+requires a still for every pin in the plan. Check that no face, name, or important numeral is
+occluded and that every major reveal has a settled read hold. The `shorts-studio` skill's
+`look.md` and `qa.md` references give the detailed contract.
 
 The race uses mock voice for a free, reproducible comparison. It is an audible stand-in, not
 speech: any review note must say **MOCK VOICE — NOT NARRATED**. Do not claim real narration or
 auditioned audio in the race report.
+
+A lane is the only reviewer in a race: subagents are disabled and no one helps mid-run, so the
+independent critic in the skill's `qa.md` cannot run here. Answer its seven questions yourself as
+a self-check, say the critic was unavailable, and leave the independent judgment to the human
+comparing lanes afterward.
 
 ## The pipeline (run these from the workspace root)
 

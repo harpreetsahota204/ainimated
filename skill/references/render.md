@@ -71,10 +71,14 @@ Do not make review depend on reconstructing a film from its MP4. The scene rende
 retain, under `build/review/`:
 
 - `poster.png` — frame zero at delivery resolution, nearest-neighbour upscaled.
-- `pins/` — one settled full-resolution PNG per pin, named by shot and pin.
-- `sheet_*.png` — contact sheets with a manifest mapping tiles to shots and frames.
+- `pins/` — one settled delivery-resolution PNG per pin, named by shot and pin (e.g. `S1-1.png`).
+- `sheet_*.png` — contact sheets, with `manifest.txt` mapping tiles to shots and frames, one
+  line per tile: `<shot>.<pin> frame <n>`.
 - `overview.png` — a one-frame-per-second rhythm overview.
 - `transitions/` — frame strips across every take join and each fast, information-bearing move.
+
+The race gate rejects blank, unreadable, wrong-size, or duplicated poster and pin stills, and
+requires a still for every pin in the plan, so placeholder evidence does not pass.
 
 Sample pins after their entrance has settled, not at the first frame of a move. Keep the logical
 frames as well; they let a reviewer distinguish source-art defects from encoder artifacts.

@@ -16,6 +16,7 @@ import shutil
 import subprocess
 from pathlib import Path
 
+import yaml
 from raceway import race
 from raceway.task import load_task
 
@@ -27,24 +28,75 @@ def _run(workspace: Path, *args: str) -> None:
     subprocess.run(["uv", "run", *args], cwd=workspace, check=True, capture_output=True, text=True)
 
 
-def _add_review_evidence(workspace: Path) -> None:
-    """Adds the required review artifacts from an already rendered logical frame.
+def _add_review_evidence(workspace: Path, *, blank: bool = False) -> None:
+    """Adds the gate's required review artifacts from an already rendered frame.
+
+    Uses ffmpeg rather than Pillow so the test runs in the raceway venv, which
+    supplies the engine but not the lane's studio dependencies.
 
     Args:
-        workspace: Seeded lane workspace containing the example's rendered frames.
+        workspace: seeded lane workspace containing the example's rendered frames.
+        blank: write flat placeholder images instead, to exercise integrity checks.
     """
+    plan = yaml.safe_load((workspace / "episodes" / "race" / "plan.yaml").read_text())
+    size = tuple(plan.get("size") or (1080, 1920))
+    pins = [
+        (shot["id"], index)
+        for take in plan["takes"]
+        for shot in take["shots"]
+        for index, _ in enumerate(shot["pins"], 1)
+    ]
     review = workspace / "episodes" / "race" / "build" / "review"
     source = workspace / "episodes" / "race" / "build" / "frames" / "00000.png"
-    for directory in (review / "pins", review / "transitions"):
-        directory.mkdir(parents=True, exist_ok=True)
-        shutil.copy(source, directory / "sample.png")
-    for name in ("poster.png", "overview.png", "sheet_00.png"):
-        shutil.copy(source, review / name)
-    (review / "manifest.txt").write_text("sample: S1.1 frame 0\n")
+    frames = sorted((workspace / "episodes" / "race" / "build" / "frames").glob("*.png"))
+
+    def write(path: Path, origin: Path | None = None) -> None:
+        """Writes one artifact, flat if ``blank`` was requested."""
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if blank:
+            command = [
+                "ffmpeg",
+                "-y",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                f"color=c=black:s={size[0]}x{size[1]}",
+                "-frames:v",
+                "1",
+                str(path),
+            ]
+        else:
+            command = [
+                "ffmpeg",
+                "-y",
+                "-v",
+                "error",
+                "-i",
+                str(origin or source),
+                "-vf",
+                f"scale={size[0]}:{size[1]}:flags=neighbor",
+                "-frames:v",
+                "1",
+                str(path),
+            ]
+        subprocess.run(command, check=True, capture_output=True)
+
+    for name in ("poster.png", "overview.png", "sheet_00.png", "transitions/T1-T2-01.png"):
+        write(review / name)
+    manifest: list[str] = []
+    for offset, (shot_id, index) in enumerate(pins):
+        # Spread the stills across the film: consecutive frames can be identical
+        # while a pose holds on twos, which would trip the duplicate check.
+        frame = frames[(offset * len(frames)) // max(1, len(pins))]
+        write(review / "pins" / f"{shot_id}-{index}.png", frame)
+        manifest.append(f"{shot_id}.{index} frame 0")
+    (review / "manifest.txt").write_text("\n".join(manifest) + "\n")
 
 
 def test_shorts_gate_passes_on_a_valid_episode(tmp_path: Path) -> None:
-    """The example episode, rendered as a lane's answer, passes the gate."""
+    """The rendered example passes; missing or blank review evidence does not."""
     workspace = tmp_path / "ws"
     pack = load_task(PACK)
     config = race.RaceConfig(idea="the clockmaker's race", task=pack, models=("a", "b"))
@@ -60,6 +112,25 @@ def test_shorts_gate_passes_on_a_valid_episode(tmp_path: Path) -> None:
 
     result = race.gate(workspace, pack)
     assert result.passed, result.detail
+
+    review = workspace / "episodes" / "race" / "build" / "review"
+    shutil.rmtree(review)
+    missing = race.gate(workspace, pack)
+    assert not missing.passed
+    assert "missing review evidence" in missing.detail
+
+    _add_review_evidence(workspace, blank=True)
+    blank = race.gate(workspace, pack)
+    assert not blank.passed
+    assert "is blank" in blank.detail
+
+    _add_review_evidence(workspace)
+    pin_stills = sorted((review / "pins").glob("*.png"))
+    for still in pin_stills[1:]:
+        shutil.copy(pin_stills[0], still)
+    repeated = race.gate(workspace, pack)
+    assert not repeated.passed
+    assert "repeats the same still" in repeated.detail
 
 
 def test_shorts_gate_requires_the_rendered_film(tmp_path: Path) -> None:

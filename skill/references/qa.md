@@ -34,7 +34,8 @@ The voice route is a user choice made before the voice stage:
 Retain and inspect the review outputs described in `references/render.md`. At minimum:
 
 - The frame-zero poster and a first-three-seconds hook sheet.
-- Settled full-resolution stills for the wide, close-up, cutaway, hero, and final frames.
+- Settled full-resolution stills for the wide, close-up, cutaway, hero, and final frames, plus
+  `manifest.txt` mapping each contact-sheet tile to its shot and frame.
 - Contact sheets and a 360 px-wide phone sheet for text and focal hierarchy.
 - Frame strips across every take join and every fast action or numerical reveal.
 - The SRT/ASS captions, checked for clipped lines, one-word orphan captions, and captions
@@ -82,6 +83,10 @@ Ask the reviewer to default to reject and answer:
 Fix the must-fix findings, re-render, and get one re-check. Do not report the film as reviewed
 if the critic was skipped or failed to return a verdict. Preserve the critic's findings and the
 changes in a short delivery note.
+
+In a race lane the critic cannot run: subagents are disabled and no one helps mid-run. Work
+through the seven questions as a self-check, state that an independent critic was unavailable,
+and leave the verdict to the human comparing lanes.
 
 ## The human watch
 

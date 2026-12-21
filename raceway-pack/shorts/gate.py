@@ -17,6 +17,7 @@ length, not the plan's structure.
 
 from __future__ import annotations
 
+import hashlib
 import os
 import sys
 from pathlib import Path
@@ -26,15 +27,20 @@ from pathlib import Path
 sys.path.insert(0, str(Path.cwd()))
 
 import yaml  # noqa: E402
+from PIL import Image, ImageStat  # noqa: E402
 
 from studio.clock import build_clock, load_clock  # noqa: E402
-from studio.episode import load_episode  # noqa: E402
+from studio.episode import Episode, load_episode  # noqa: E402
 from studio.qa import qa_video  # noqa: E402
 from studio.words import load_words, tokenize  # noqa: E402
 
 EPISODE = Path("episodes/race")
 SERIES_ROOT = Path("series")
 SERIES = "demo"
+
+# A blank or placeholder review image has (almost) no tonal variation; real
+# pixel-art stills, even deliberately minimal ones, clear this floor.
+REVIEW_MIN_STDDEV: float = 1.0
 
 # The brief promises this many seconds at 2.7 words per second, ±15%. The
 # engine passes the task pack's vars as RACEWAY_VAR_*; `seconds` is the one
@@ -93,11 +99,18 @@ def check() -> None:
     )
 
 
-def _review_problems() -> list[str]:
-    """Checks that the lane retained visual-review evidence, not only a video.
+def _review_problems(episode: Episode) -> list[str]:
+    """Checks the retained visual-review evidence for presence and integrity.
+
+    Presence alone is easy to fake with a blank PNG. The poster and every pin
+    still must therefore be delivery-resolution images with tonal variation,
+    the plan's pins must each have a still, and copied pin stills are rejected.
+
+    Args:
+        episode: the loaded episode (supplies the plan's size and pins).
 
     Returns:
-        Human-readable missing-artifact messages; empty when the review set exists.
+        Human-readable review problems; empty when the evidence is usable.
     """
     review = EPISODE / "build" / "review"
     problems: list[str] = []
@@ -108,10 +121,64 @@ def _review_problems() -> list[str]:
     for pattern in ("pins/*.png", "sheet_*.png", "transitions/*.png"):
         if not any(review.glob(pattern)):
             problems.append(f"missing review evidence: {review / pattern}")
+
+    size = tuple(episode.plan.size)
+    poster = review / "poster.png"
+    if poster.is_file():
+        problems.extend(_image_problems(poster, size, "poster.png"))
+    pins = sorted(review.glob("pins/*.png"))
+    expected = sum(len(shot.pins) for shot in episode.plan.shots())
+    if len(pins) < expected:
+        problems.append(
+            f"{review / 'pins'} holds {len(pins)} stills; the plan has {expected} pins "
+            "— retain one settled still per pin"
+        )
+    for path in pins:
+        problems.extend(_image_problems(path, size, f"pins/{path.name}"))
+    if len(pins) > 1:
+        digests = {hashlib.sha256(path.read_bytes()).hexdigest() for path in pins}
+        if len(digests) < len(pins):
+            problems.append(
+                f"{review / 'pins'} repeats the same still across pins "
+                "— retain each pin's own settled frame"
+            )
+    loose = (
+        sorted(review.glob("sheet_*.png"))
+        + sorted(review.glob("transitions/*.png"))
+        + ([review / "overview.png"] if (review / "overview.png").is_file() else [])
+    )
+    for path in loose:
+        problems.extend(_image_problems(path, None, path.name))
     return problems
 
 
-def _check_film(episode: object) -> None:
+def _image_problems(path: Path, size: tuple[int, int] | None, label: str) -> list[str]:
+    """Checks one review image decodes, is the right size, and is not blank.
+
+    Args:
+        path: the PNG to inspect.
+        size: required ``(width, height)``, or None to accept any size.
+        label: how to name the image in a failure message.
+
+    Returns:
+        One problem per defect; empty when the image is usable.
+    """
+    try:
+        with Image.open(path) as image:
+            image.load()
+            if size is not None and image.size != size:
+                return [
+                    f"review image {label} is {image.size[0]}x{image.size[1]}, "
+                    f"want {size[0]}x{size[1]}"
+                ]
+            if ImageStat.Stat(image.convert("L")).stddev[0] < REVIEW_MIN_STDDEV:
+                return [f"review image {label} is blank"]
+    except (OSError, ValueError) as error:
+        return [f"review image {label} is unreadable: {error}"]
+    return []
+
+
+def _check_film(episode: Episode) -> None:
     """Checks the scene code, the clock and the rendered film's QA report.
 
     Args:
@@ -140,7 +207,7 @@ def _check_film(episode: object) -> None:
             "episodes/race` and `uv run studio finish episodes/race`"
         )
     # Review evidence is required even when the film and clock are otherwise valid.
-    problems.extend(_review_problems())
+    problems.extend(_review_problems(episode))
     if problems:
         for problem in problems:
             print(f"FAIL {problem}")
