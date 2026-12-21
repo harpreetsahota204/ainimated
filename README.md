@@ -17,7 +17,10 @@ drawn by code. It runs offline once its dependencies are installed.
 Want your coding agent to walk you through it? Paste the prompt in
 [`START_HERE.md`](START_HERE.md) into Claude Code (or another coding agent). It
 clones this repo and raceway, interviews you about the story, models and look,
-and runs a race for you.
+and runs a race for you. The prompt is editor-agnostic, but racing still needs
+the Claude Code CLI and a Nexus account — see
+[Racing models](#racing-models-on-the-studio-optional). For a film without
+either, use the by-hand path in this README.
 
 ## Requirements
 
@@ -109,7 +112,18 @@ with an optional natural-language `instruct:`. Each shot names its `speaker:` (d
 
 Studio itself does not call any hosted model. To compare how different coding models
 direct an episode, use the separate **raceway** harness
-(https://github.com/harpreetsahota204/raceway) with the task pack in this repo:
+(https://github.com/harpreetsahota204/raceway) with the task pack in this repo.
+
+Racing needs a little more than the studio does:
+
+- the [Claude Code CLI](https://claude.com/claude-code) 2.1.281+ on `PATH`
+  (`claude update` upgrades it). Every lane is a headless `claude -p` process,
+  so this is independent of the editor or agent you drive the race from.
+- a [Fireworks Nexus](https://fireworks.ai/) account, signed in with
+  `nexus login`, with each model you want to race registered via
+  `nexus claude on --model <id>` (check with `nexus claude status --json`).
+
+Neither is needed for the studio itself.
 
 ```sh
 cd ../raceway
@@ -121,8 +135,7 @@ uv run raceway run "<idea>" --task ../ainimated/raceway-pack/shorts \
 Raceway runs each model in a sandboxed lane seeded from `raceway-pack/shorts/world/` (a
 copy of `studio/`, the demo series and the example episode), enforces a budget, and checks
 each lane's `episode.mp4` with the studio QA. Raceway routes its model calls through
-[Fireworks Nexus](https://fireworks.ai/) for routing and list-price spend metering; studio
-does not need Nexus to run.
+Nexus for routing and list-price spend metering.
 
 ### Make it your own
 
