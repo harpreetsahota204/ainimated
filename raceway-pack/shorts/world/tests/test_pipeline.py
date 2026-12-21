@@ -16,13 +16,14 @@ import pytest
 import yaml
 from PIL import Image
 
+from studio import finish as finish_module
 from studio.cache import Cache
 from studio.captions import burn_caption
 from studio.clock import build_clock, load_clock
 from studio.episode import Episode, load_episode
 from studio.finish import finish
 from studio.ledger import Ledger
-from studio.plan import Music
+from studio.plan import Captions, Music
 from studio.providers.base import GenerationRequest
 from studio.qa import probe, qa_video
 from studio.render import (
@@ -311,6 +312,34 @@ def test_finish_mixes_an_external_music_bed(tmp_path: Path) -> None:
     assert rate == SAMPLE_RATE
     assert score.shape == (round(clock.duration_frames / clock.fps * SAMPLE_RATE), 2)
     assert float(np.max(np.abs(score))) > 0.01
+
+
+def test_finish_burns_the_plan_caption_scale(tmp_path: Path, monkeypatch) -> None:
+    """A large caption choice reaches the burn call at scale 2."""
+    episode = _tiny_episode(tmp_path)
+    episode = replace(
+        episode,
+        plan=episode.plan.model_copy(update={"captions": Captions(size="large")}),
+    )
+    voice_dir = episode.build / "voice"
+    mock_voice(episode.plan, voice_dir / "voice.wav", voice_dir / "words.json")
+    heard = load_words(voice_dir / "words.json")
+    clock = build_clock(episode.plan, heard)
+    _write_frames(episode.root, clock.duration_frames, episode.series.grid)
+
+    seen: list[int] = []
+    real = finish_module.burn_caption
+
+    def record(frame, text, scale: int = 1) -> None:
+        """Records the requested scale, then burns normally."""
+        seen.append(scale)
+        real(frame, text, scale)
+
+    monkeypatch.setattr(finish_module, "burn_caption", record)
+    film = finish(episode, clock, heard, voice_dir / "voice.wav")
+
+    assert film.path.is_file()
+    assert seen and set(seen) == {2}
 
 
 class FakeTTS:

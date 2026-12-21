@@ -11,6 +11,7 @@ from studio.captions import (
     Caption,
     ass_timestamp,
     build_captions,
+    caption_layout,
     srt_timestamp,
     to_ass,
     to_srt,
@@ -115,6 +116,23 @@ def test_empty_word_timings_are_refused(plan_data: dict[str, JSONValue]) -> None
     """Without any heard words there is nothing to time captions against."""
     with pytest.raises(ValueError, match="no word timings"):
         build_captions(Plan.model_validate(plan_data), [])
+
+
+def test_large_captions_use_fewer_words_and_double_the_glyphs(
+    plan_data: dict[str, JSONValue], transcript: list[TimedToken]
+) -> None:
+    """The large option halves words per caption and doubles the layout scale."""
+    plan_data["captions"] = {"size": "large"}
+    plan = Plan.model_validate(plan_data)
+    captions = build_captions(plan, transcript)
+    assert all(
+        len(caption.text.split()) <= MAX_WORDS_PER_CAPTION // 2 for caption in captions
+    )
+
+    _, boxes = caption_layout(captions[0].text, (180, 320), 2)
+    _, normal_boxes = caption_layout(captions[0].text, (180, 320), 1)
+    assert boxes[0][3] == 14  # 7 glyph pixels at scale 2
+    assert boxes[0][3] == 2 * normal_boxes[0][3]
 
 
 def test_srt_timestamp_and_document() -> None:

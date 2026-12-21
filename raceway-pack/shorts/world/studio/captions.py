@@ -123,7 +123,8 @@ def build_captions(plan: Plan, heard: list[TimedToken]) -> list[Caption]:
             timed_words.append(
                 _TimedWord(word, spans[start_index][0], spans[token_index - 1][1])
             )
-        for chunk in _chunk_words(timed_words):
+        max_words = MAX_WORDS_PER_CAPTION // plan.captions.scale
+        for chunk in _chunk_words(timed_words, max_words=max_words):
             text = " ".join(word.text for word in chunk)
             start = plan.lead_in + chunk[0].start
             last_end = plan.lead_in + chunk[-1].end
@@ -148,14 +149,18 @@ def build_captions(plan: Plan, heard: list[TimedToken]) -> list[Caption]:
     return captions
 
 
-def _chunk_words(words: list[_TimedWord]) -> list[list[_TimedWord]]:
+def _chunk_words(
+    words: list[_TimedWord], max_words: int = MAX_WORDS_PER_CAPTION
+) -> list[list[_TimedWord]]:
     """Splits one shot's words into caption-sized chunks.
 
     Args:
         words: the shot's timed display words in order.
+        max_words: words per chunk; large captions use fewer so their lines stay
+            inside the frame.
 
     Returns:
-        Chunks of one to ``MAX_WORDS_PER_CAPTION`` words; a chunk ends at a
+        Chunks of one to ``max_words`` words; a chunk ends at a
         sentence end, a clause break once it has two words, or when adding the
         next word would pass the word or duration limit.
     """
@@ -168,7 +173,7 @@ def _chunk_words(words: list[_TimedWord]) -> list[list[_TimedWord]]:
         clause_end = bare.endswith((",", ";", ":"))
         duration = current[-1].end - current[0].start
         if (
-            len(current) >= MAX_WORDS_PER_CAPTION
+            len(current) >= max_words
             or sentence_end
             or (clause_end and len(current) >= 2)
             or duration >= MAX_CAPTION_SECONDS
@@ -290,13 +295,13 @@ CAPTION_BOTTOM: int = 14
 CAPTION_LINE_GAP: int = 3
 
 
-def _wrap_caption(text: str, max_width: int) -> list[str]:
+def _wrap_caption(text: str, max_width: int, scale: int = 1) -> list[str]:
     """Splits a caption into lines no wider than ``max_width`` logical pixels."""
     lines: list[str] = []
     current = ""
     for word in text.upper().split():
         candidate = word if not current else f"{current} {word}"
-        if not current or pixelfont.text_width(candidate) <= max_width:
+        if not current or pixelfont.text_width(candidate, scale) <= max_width:
             current = candidate
         else:
             lines.append(current)
@@ -307,7 +312,7 @@ def _wrap_caption(text: str, max_width: int) -> list[str]:
 
 
 def caption_layout(
-    text: str, logical: tuple[int, int]
+    text: str, logical: tuple[int, int], scale: int = 1
 ) -> tuple[list[str], list[tuple[int, int, int, int]]]:
     """Lays out one burned caption on the logical grid without drawing it.
 
@@ -318,24 +323,27 @@ def caption_layout(
     Args:
         text: caption text as written in the plan.
         logical: logical grid ``(width, height)``.
+        scale: integer pixel scale (1 normal, 2 large).
 
     Returns:
         The wrapped lines and one ``(x, y, width, height)`` box per line, in
         logical pixels.
     """
     width, height = logical
-    lines = _wrap_caption(text, width - 2 * CAPTION_MARGIN_X)
-    line_height = pixelfont.GLYPH_H + CAPTION_LINE_GAP
-    top = height - CAPTION_BOTTOM - line_height * len(lines) + CAPTION_LINE_GAP
+    lines = _wrap_caption(text, width - 2 * CAPTION_MARGIN_X, scale)
+    line_height = (pixelfont.GLYPH_H + CAPTION_LINE_GAP) * scale
+    top = height - CAPTION_BOTTOM - line_height * len(lines) + CAPTION_LINE_GAP * scale
     boxes: list[tuple[int, int, int, int]] = []
     for index, line in enumerate(lines):
-        line_width = pixelfont.text_width(line)
+        line_width = pixelfont.text_width(line, scale)
         x = max(CAPTION_MARGIN_X, (width - line_width) // 2)
-        boxes.append((x, top + index * line_height, line_width, pixelfont.GLYPH_H))
+        boxes.append(
+            (x, top + index * line_height, line_width, pixelfont.GLYPH_H * scale)
+        )
     return lines, boxes
 
 
-def burn_caption(frame: np.ndarray, text: str) -> None:
+def burn_caption(frame: np.ndarray, text: str, scale: int = 1) -> None:
     """Draws one caption onto a logical-resolution RGB frame, in place.
 
     The caption is uppercased, wrapped to the frame width, centered
@@ -345,8 +353,11 @@ def burn_caption(frame: np.ndarray, text: str) -> None:
     Args:
         frame: RGB uint8 frame on the logical grid; modified in place.
         text: caption text as written in the plan.
+        scale: integer pixel scale (1 normal, 2 large).
     """
     height, width = frame.shape[0], frame.shape[1]
-    lines, boxes = caption_layout(text, (width, height))
+    lines, boxes = caption_layout(text, (width, height), scale)
     for line, (x, y, _, _) in zip(lines, boxes, strict=True):
-        pixelfont.draw_text(frame, line, x, y, CAPTION_FILL, outline=CAPTION_OUTLINE)
+        pixelfont.draw_text(
+            frame, line, x, y, CAPTION_FILL, outline=CAPTION_OUTLINE, scale=scale
+        )

@@ -51,6 +51,27 @@ every audio stage has a signal to check. The plan keeps a `voices:` block either
 `--silent` ignores the speakers, because each shot's words are still the clock and the
 caption text. The rest of the pipeline is identical.
 
+## Choose the captions
+
+The burned on-screen text has a size choice, and it is the user's, not the agent's:
+
+- **`normal` (default):** the 5x7 pixel font at **42 px** cap height on a 1080x1920 film, up
+  to six words per caption. Compact; leaves the art visible.
+- **`large`:** the same font at **84 px**, up to three words per caption. Reads at arm's
+  length and matches the look contract's hook size, at the cost of more lines and more of
+  the frame covered.
+
+Record it in `plan.yaml`:
+
+```yaml
+captions:
+  size: large        # or normal
+```
+
+`studio finish` burns the chosen size (and the ASS copy follows it), and `studio review`
+measures that size rather than assuming the default. Ask the user before the finish stage;
+both options are valid finished films.
+
 ## Layout
 
 ```

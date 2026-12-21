@@ -25,7 +25,9 @@ Read the reference for the stage you are on — each one is short:
    factual claim gets a source line. **Human gate: the script must be approved before you
    draw anything.**
 2. **Plan** — write `plan.yaml` (takes → shots → pins anchored to narration words, `sfx`
-   cues). Optionally add a `music:` block for an external CC0 bed (see
+   cues). **Ask the user's caption size**: `normal` (42 px cap at 1080, up to six words) or
+   `large` (84 px, up to three words, more of the frame covered), and record it as
+   `captions: {size: ...}`. Optionally add a `music:` block for an external CC0 bed (see
    `references/finish.md`); with no block the film uses the synthesized score. Validate with
    `uv run studio check episodes/<name>`.
 3. **Voice** — **Human gate: ask whether to narrate with the local voice model or to make

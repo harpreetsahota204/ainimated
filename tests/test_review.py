@@ -31,6 +31,7 @@ def _prepare(
     *,
     mode: str = "move",
     suffix: str = "",
+    caption_size: str | None = None,
 ) -> tuple[Episode, object]:
     """Builds a 64x96 episode, mock voice, clock and synthetic frames.
 
@@ -40,6 +41,7 @@ def _prepare(
         make_episode: the conftest factory.
         mode: frame pattern: ``move``, ``speckle``, ``static`` or ``gray``.
         suffix: appended to the first shot's narration.
+        caption_size: ``normal`` or ``large``; None leaves the default.
 
     Returns:
         The episode and its clock.
@@ -47,6 +49,8 @@ def _prepare(
     plan_data["size"] = [128, 192]
     series_data["grid"] = [64, 96]
     plan_data["takes"][0]["shots"][0]["words"] += suffix
+    if caption_size:
+        plan_data["captions"] = {"size": caption_size}
     episode = make_episode()
     voice_dir = episode.build / "voice"
     mock_voice(episode.plan, voice_dir / "voice.wav", voice_dir / "words.json")
@@ -167,7 +171,23 @@ def test_caption_overflow_is_a_failure(
     assert "past the safe margin" in findings["captions.overflow"].detail
 
 
-def test_caption_contrast_on_a_white_band_is_flagged(
+def test_review_measures_the_plan_s_caption_scale(
+    plan_data: dict[str, JSONValue],
+    series_data: dict[str, JSONValue],
+    make_episode,
+) -> None:
+    """Large captions are measured at twice the height, not the normal size."""
+    episode, clock = _prepare(
+        plan_data, series_data, make_episode, mode="move", caption_size="large"
+    )
+    findings = _findings(episode, clock)
+
+    # 7 logical glyph pixels x scale 2 x on-screen upscale 2 = 28 px here.
+    assert findings["captions.size"].value == 28.0
+    assert "delivered cap height 28px" in findings["captions.size"].detail
+
+
+def test_caption_contrast_on_a_mid_grey_band_is_flagged(
     plan_data: dict[str, JSONValue],
     series_data: dict[str, JSONValue],
     make_episode,

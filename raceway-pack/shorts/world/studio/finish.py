@@ -108,7 +108,10 @@ def finish(
     captions_dir.mkdir(parents=True, exist_ok=True)
     ass_path = captions_dir / "captions.ass"
     srt_path = captions_dir / "captions.srt"
-    ass_path.write_text(to_ass(captions, size=episode.plan.size))
+    caption_scale = episode.plan.captions.scale
+    ass_path.write_text(
+        to_ass(captions, size=episode.plan.size, font_size=72 * caption_scale)
+    )
     srt_path.write_text(to_srt(captions))
 
     # 2. Sound: voice, music bed and plan cues mixed and mastered to -14 LUFS.
@@ -137,7 +140,7 @@ def finish(
         caption = by_frame.get(index)
         if caption is not None:
             frame = frame.copy()
-            burn_caption(frame, caption.text)
+            burn_caption(frame, caption.text, caption_scale)
         upscaled.append(upscale_nearest(frame, scale))
 
     target = out_path or episode.root / "episode.mp4"

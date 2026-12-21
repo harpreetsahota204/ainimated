@@ -355,12 +355,12 @@ def _caption_at(captions: list[Caption], frame: int) -> str | None:
 
 
 def _delivered(
-    frame: np.ndarray, caption: str | None, scale: int
+    frame: np.ndarray, caption: str | None, scale: int, caption_scale: int
 ) -> Image.Image:
     """Burns an active caption, upscales nearest, and returns a delivery image."""
     frame = frame.copy()
     if caption:
-        burn_caption(frame, caption)
+        burn_caption(frame, caption, caption_scale)
     return Image.fromarray(upscale_nearest(frame, scale))
 
 
@@ -400,6 +400,7 @@ def _write_evidence(
             f"{grid_w}x{grid_h} logical grid"
         )
     scale = width // grid_w
+    caption_scale = episode.plan.captions.scale
     pins_dir = review_dir / "pins"
     transitions_dir = review_dir / "transitions"
     for folder in (pins_dir, transitions_dir):
@@ -412,7 +413,10 @@ def _write_evidence(
 
     def save(number: int, path: Path) -> None:
         """Saves one delivered still at a film frame."""
-        _delivered(frames.get(number), _caption_at(captions, number), scale).save(path)
+        still = _delivered(
+            frames.get(number), _caption_at(captions, number), scale, caption_scale
+        )
+        still.save(path)
 
     poster = review_dir / "poster.png"
     save(0, poster)
@@ -430,7 +434,7 @@ def _write_evidence(
     tile_h = SHEET_TILE * height // width
     sheet = Image.new("RGB", (SHEET_TILE * SHEET_COLUMNS, tile_h * SHEET_ROWS))
     for slot, number in enumerate(sheet_frames):
-        tile = _delivered(frames.get(number), _caption_at(captions, number), scale)
+        tile = _delivered(frames.get(number), _caption_at(captions, number), scale, caption_scale)
         tile = tile.resize((SHEET_TILE, tile_h), Image.Resampling.LANCZOS)
         x = (slot % SHEET_COLUMNS) * SHEET_TILE
         y = (slot // SHEET_COLUMNS) * tile.height
@@ -445,7 +449,7 @@ def _write_evidence(
     rows = math.ceil(len(per_second) / OVERVIEW_COLUMNS)
     overview = Image.new("RGB", (OVERVIEW_TILE_W * OVERVIEW_COLUMNS, tile_h * rows))
     for slot, number in enumerate(per_second):
-        tile = _delivered(frames.get(number), _caption_at(captions, number), scale)
+        tile = _delivered(frames.get(number), _caption_at(captions, number), scale, caption_scale)
         tile = tile.resize((OVERVIEW_TILE_W, tile_h), Image.Resampling.LANCZOS)
         position = (
             (slot % OVERVIEW_COLUMNS) * OVERVIEW_TILE_W,
@@ -461,9 +465,9 @@ def _write_evidence(
         start = max(0, boundary - TRANSITION_FRAMES_EACH_SIDE)
         end = min(clock.duration_frames, boundary + TRANSITION_FRAMES_EACH_SIDE + 1)
         strips = [
-            _delivered(frames.get(number), _caption_at(captions, number), scale).resize(
-                (OVERVIEW_TILE_W, tile_h), Image.Resampling.LANCZOS
-            )
+            _delivered(
+                frames.get(number), _caption_at(captions, number), scale, caption_scale
+            ).resize((OVERVIEW_TILE_W, tile_h), Image.Resampling.LANCZOS)
             for number in range(start, end)
         ]
         strip = Image.new("RGB", (OVERVIEW_TILE_W * len(strips), tile_h))
@@ -900,13 +904,13 @@ def _caption_findings(
             )
         ]
     logical = frames.logical
-    scale = episode.plan.size[0] // logical[0]
-    cap_height = pixelfont.GLYPH_H * scale
+    caption_scale = episode.plan.captions.scale
+    cap_height = pixelfont.GLYPH_H * caption_scale * (episode.plan.size[0] // logical[0])
     findings: list[Finding] = []
 
     overflow: list[str] = []
     for index, caption in enumerate(captions, start=1):
-        lines, boxes = caption_layout(caption.text, logical)
+        lines, boxes = caption_layout(caption.text, logical, caption_scale)
         for line, (x, _y, width, _height) in zip(lines, boxes, strict=True):
             if (
                 x < CAPTION_MARGIN_X
@@ -928,7 +932,7 @@ def _caption_findings(
     contrasts: list[tuple[float, int, str]] = []
     for caption in captions:
         number = min(max(caption.frame_in, 0), clock.duration_frames - 1)
-        line_boxes = caption_layout(caption.text, logical)[1]
+        line_boxes = caption_layout(caption.text, logical, caption_scale)[1]
         contrast = _caption_contrast(frames.get(number), line_boxes, logical)
         if contrast is not None:
             contrasts.append((contrast, number, caption.text))

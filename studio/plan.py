@@ -124,6 +124,26 @@ class Voice(_Strict):
     language: str = "English"
 
 
+class Captions(_Strict):
+    """How the pipeline burns captions into the film.
+
+    The size is a user choice made before the finish stage: ``normal`` keeps
+    more words on screen (about 42 px cap height at 1080x1920), ``large``
+    doubles the glyphs (about 84 px) so they read at arm's length, at the cost
+    of fewer words per caption and more of the frame covered.
+
+    Attributes:
+        size: ``normal`` or ``large``.
+    """
+
+    size: Literal["normal", "large"] = "normal"
+
+    @property
+    def scale(self) -> int:
+        """Returns the integer glyph scale used by the caption layout."""
+        return 2 if self.size == "large" else 1
+
+
 class Music(_Strict):
     """An optional external music bed, usually a CC0 track from ``studio music``.
 
@@ -230,6 +250,7 @@ class Plan(_Strict):
         sets: settings used only in this episode, by id, one sentence each.
         voices: who speaks the narration, by speaker id (e.g. ``narrator`` or a
             cast id) -> voice; the episode's author chooses any preset voice.
+        captions: burned-caption size; the user chooses normal or large.
         music: optional external music bed; the synthesized score is the default.
         takes: the film, in order.
     """
@@ -243,6 +264,7 @@ class Plan(_Strict):
     cast: dict[str, CastMember] = Field(default_factory=dict)
     sets: dict[str, str] = Field(default_factory=dict)
     voices: dict[str, Voice] = Field(default_factory=dict)
+    captions: Captions = Field(default_factory=Captions)
     music: Music | None = None
     takes: list[Take] = Field(min_length=1)
 

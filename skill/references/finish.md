@@ -6,11 +6,14 @@ frames and the voice:
 ## Captions
 
 - Built automatically from the plan's narration words and the measured word transcript
-  (`studio.captions.build_captions`): at most 6 words or 3 s per caption, split at sentence
-  ends and clause punctuation, never crossing a shot boundary.
+  (`studio.captions.build_captions`): at most 6 words or 3 s per caption (`large` captions
+  use half that), split at sentence ends and clause punctuation, never crossing a shot
+  boundary.
 - Burned into the logical frames in the 5x7 pixel bitmap font (`studio.pixelfont`):
   uppercase, warm-white fill with an ink outline, centered above the bottom safe margin.
   Because they are drawn at 180x320, the letters sit on the same pixel grid as the art.
+  `plan.yaml`'s `captions.size` is `normal` (42 px cap at 1080) or `large` (84 px, fewer
+  words per caption).
 - Also written as `build/captions/captions.srt` (for uploads) and `captions.ass` (for tools
   with libass).
 - **Captions are the terse on-screen text; the voiceover is the natural spoken script.**

@@ -28,6 +28,9 @@ for what `studio` is and what each module does. If you are making an episode, us
   one-time CC0 asset download) and the one-time voice model fetch (`studio setup` or the
   first real `studio voice`). Never make a stage depend on a network call.
 - **No fixed default voice.** Voices are chosen per episode/character in `plan.yaml`.
+- **Caption size is the user's choice.** Ask for `normal` (42 px cap, up to six words) or
+  `large` (84 px, up to three words) and record `captions: {size: ...}` in `plan.yaml`; the
+  finish and review stages both honor it.
 - **Review before the human gate.** `studio review EPISODE` writes measured craft checks and
   retained evidence to `build/review/`; fix its failures, then get the independent critic,
   then the human watch. The report is measurements, not a verdict.

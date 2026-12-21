@@ -79,11 +79,12 @@ BLANK: np.ndarray = np.zeros((GLYPH_H, GLYPH_W), dtype=bool)
 SPACE_W: int = 3
 
 
-def text_width(text: str) -> int:
-    """Returns the pixel width of one line of text at scale 1.
+def text_width(text: str, scale: int = 1) -> int:
+    """Returns the pixel width of one line of text.
 
     Args:
         text: uppercase caption text; unknown characters render as spaces.
+        scale: integer pixel scale; each glyph pixel becomes a scale×scale block.
 
     Returns:
         Width in logical pixels, not counting the trailing letter spacing.
@@ -91,10 +92,11 @@ def text_width(text: str) -> int:
     if not text:
         return 0
     width = 0
+    step = SPACING * scale
     for char in text:
-        width += SPACE_W if char == " " else GLYPH_W
-        width += SPACING
-    return width - SPACING
+        width += (SPACE_W if char == " " else GLYPH_W) * scale
+        width += step
+    return width - step
 
 
 def draw_text(
@@ -104,6 +106,7 @@ def draw_text(
     y: int,
     color: tuple[int, int, int],
     outline: tuple[int, int, int] | None = None,
+    scale: int = 1,
 ) -> None:
     """Draws one line of text onto an RGB frame, optionally with a 1 px outline.
 
@@ -114,27 +117,33 @@ def draw_text(
         y: top edge of the line in pixels.
         color: fill colour.
         outline: outline colour drawn on all 8 neighbours, or ``None``.
+        scale: integer pixel scale; each glyph pixel becomes a scale×scale block.
     """
     height, width = buf.shape[0], buf.shape[1]
     upper = text.upper()
 
-    def paint(colour: tuple[int, int, int], dx: int, dy: int) -> None:
-        """Blits every glyph's ink pixels offset by ``(dx, dy)``."""
+    def paint(colour: tuple[int, int, int], dx: int, dy: int, grow: int = 0) -> None:
+        """Blits every glyph's ink pixels as blocks, offset by ``(dx, dy)``."""
         cursor = x + dx
         for char in upper:
             if char == " ":
-                cursor += SPACE_W + SPACING
+                cursor += (SPACE_W + SPACING) * scale
                 continue
             glyph = GLYPHS.get(char, BLANK)
             for gy in range(GLYPH_H):
                 for gx in range(GLYPH_W):
                     if glyph[gy, gx]:
-                        px, py = cursor + gx, y + dy + gy
-                        if 0 <= px < width and 0 <= py < height:
-                            buf[py, px] = colour
-            cursor += GLYPH_W + SPACING
+                        left = cursor + gx * scale - grow
+                        top = y + dy + gy * scale - grow
+                        size = scale + 2 * grow
+                        right = min(width, left + size)
+                        bottom = min(height, top + size)
+                        if right > left and bottom > top:
+                            buf[max(0, top):bottom, max(0, left):right] = colour
+            cursor += (GLYPH_W + SPACING) * scale
 
     if outline is not None:
-        for dx, dy in ((-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (1, -1), (-1, 1), (1, 1)):
-            paint(outline, dx, dy)
+        for dx, dy in ((-scale, 0), (scale, 0), (0, -scale), (0, scale),
+                       (-scale, -scale), (scale, -scale), (-scale, scale), (scale, scale)):
+            paint(outline, dx, dy, grow=1)
     paint(color, 0, 0)

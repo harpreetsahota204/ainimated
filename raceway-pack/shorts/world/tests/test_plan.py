@@ -22,6 +22,22 @@ def test_valid_plan_loads_from_yaml(tmp_path: Path, plan_data: dict[str, JSONVal
     assert plan.size == (1080, 1920)
 
 
+def test_caption_size_is_a_validated_user_choice(
+    plan_data: dict[str, JSONValue],
+) -> None:
+    """Normal is the default; large doubles the scale; anything else is refused."""
+    plan = Plan.model_validate(plan_data)
+    assert (plan.captions.size, plan.captions.scale) == ("normal", 1)
+
+    plan_data["captions"] = {"size": "large"}
+    large = Plan.model_validate(plan_data)
+    assert large.captions.scale == 2
+
+    plan_data["captions"] = {"size": "huge"}
+    with pytest.raises(ValidationError, match="Input should be"):
+        Plan.model_validate(plan_data)
+
+
 @pytest.mark.parametrize(
     ("mutate", "message"),
     [

@@ -32,7 +32,8 @@ Read the report and the sheets before judging. The checks:
 - **Cadence:** long pin gaps and overlong shots.
 - **Composition:** near-duplicate pin stills by perceptual hash, reported rather than failed.
 - **Captions:** overflow past the safe margin, contrast against the pixels behind the text,
-  delivered cap height, and whether the opening carries text.
+  delivered cap height against the plan's `normal`/`large` choice, and whether the opening
+  carries text.
 
 Failures exit nonzero; `--strict` also fails warnings. Fix the failures and re-run. The
 measured report is a floor for the critic and the human watch, not a substitute for either.
