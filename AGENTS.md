@@ -23,6 +23,10 @@ for what `studio` is and what each module does. If you are making an episode, us
   (dry-run by default, cache, ledger); the only model is the local, free voice.
   `studio voice` synthesizes by default; `--dry-run` prices only, `--mock` is the free
   audible stand-in, and `--silent` writes no narration at all.
+- **The film pipeline stays offline.** `render`, `finish` and `qa` read local files and
+  never call the network. The only network steps are `studio music search|fetch` (a
+  one-time CC0 asset download) and the one-time voice model fetch (`studio setup` or the
+  first real `studio voice`). Never make a stage depend on a network call.
 - **No fixed default voice.** Voices are chosen per episode/character in `plan.yaml`.
 
 ## Before finishing any change

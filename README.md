@@ -11,7 +11,8 @@ Studio is **standalone and self-contained**. It has no API keys, no account and 
 dependency on Nexus or any hosted service. The only model it can use is a local voice
 model (Qwen3-TTS CustomVoice), which runs on your machine and costs nothing; you may also
 choose a film with no narration. The picture is drawn by code. It runs offline once its
-dependencies are installed.
+dependencies are installed — the optional `studio music search|fetch` step is the only
+network call, and it only saves a local file.
 
 ## Start here
 
@@ -58,6 +59,7 @@ studio/            the pipeline: Python package + `studio` CLI
   series.py        schema of a series (look, grid, palette, cast, sets)
   clock.py         plan + measured voice word timings -> build/clock.json (the only time source)
   voice.py         per-shot narration: local TTS, silent, or mock stand-in + word timings
+  music.py         Openverse CC0 search/fetch (network; one-time asset step)
   providers/       gateway providers (qwen_tts.py: Qwen3-TTS CustomVoice, 9 preset speakers)
   render.py        validates logical frames (180x320, one per film frame), 6x nearest upscale
   finish.py        burns captions, mixes sound, encodes episode.mp4
@@ -131,6 +133,40 @@ with an optional natural-language `instruct:`. Each shot names its `speaker:` (d
 The `voices:` block is part of the plan even when you chose no narration
 (`studio voice --silent`); the silent route ignores the speakers but keeps each shot's
 words for the clock and the captions.
+
+## Music
+
+By default the film's bed is the synthesized synthwave score (`studio/sound.py`), so an
+episode needs nothing else and the pipeline never touches the network. To use a real
+track instead, fetch a CC0 one once:
+
+```sh
+uv run studio music search "cinematic ambient" --min-seconds 60 --limit 5
+uv run studio music fetch <id> --out episodes/<name>/assets/music
+```
+
+`search` queries [Openverse](https://api.openverse.org/); only CC0 results are accepted,
+so the finished film needs no attribution. Anonymous search is limited to **10 requests a
+day** — set `OPENVERSE_TOKEN` to an Openverse OAuth token for more. Track downloads come
+from the provider's CDN, not from Openverse. `fetch` writes the audio and a `CREDITS.md`
+(title, creator, license URL, source, Openverse id) into the folder.
+
+Then declare the track in `plan.yaml`:
+
+```yaml
+music:
+  track: assets/music/<file>.mp3   # relative to the episode folder
+  gain_db: -20                     # bed level under the voice
+  loop: true                       # repeat with a crossfade if shorter than the film
+  fade_in: 1.0
+  fade_out: 2.0
+```
+
+`studio finish` mixes the track with the same voice ducking and cue carving as the
+synthesized score; it is trimmed to the clock or looped with a short crossfade. With no
+`music:` block the synth bed is used, so existing episodes and every race lane keep
+working offline. Apart from this step and the one-time voice model download, the toolkit
+is offline: never make `render`, `finish` or `qa` depend on the network.
 
 ## Racing models on the studio (optional)
 

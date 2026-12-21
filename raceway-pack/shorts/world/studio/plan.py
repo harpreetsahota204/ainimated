@@ -124,6 +124,36 @@ class Voice(_Strict):
     language: str = "English"
 
 
+class Music(_Strict):
+    """An optional external music bed, usually a CC0 track from ``studio music``.
+
+    With no ``music:`` block the film uses the synthesized score, so the
+    pipeline stays offline; a block makes ``studio finish`` mix the named file
+    instead, with the same ducking and cue carving.
+
+    Attributes:
+        track: audio file path relative to the episode folder, e.g.
+            ``assets/music/night-drive-abc12345.mp3``.
+        gain_db: bed level in dB relative to its decoded samples, under the voice.
+        loop: repeat the track with a short crossfade when it is shorter than the film.
+        fade_in: fade-in length in seconds at the start of the film.
+        fade_out: fade-out length in seconds at the end of the film.
+    """
+
+    track: str = Field(min_length=1)
+    gain_db: float = Field(default=-20.0, ge=-60.0, le=0.0)
+    loop: bool = True
+    fade_in: float = Field(default=1.0, ge=0.0)
+    fade_out: float = Field(default=2.0, ge=0.0)
+
+    @model_validator(mode="after")
+    def _relative_track(self) -> Self:
+        """Keeps the track inside the episode folder, like cast sheet paths."""
+        if Path(self.track).is_absolute() or ".." in Path(self.track).parts:
+            raise ValueError("music.track must be relative to the episode folder")
+        return self
+
+
 class Shot(_Strict):
     """One idea on screen, covering a contiguous stretch of narration.
 
@@ -200,6 +230,7 @@ class Plan(_Strict):
         sets: settings used only in this episode, by id, one sentence each.
         voices: who speaks the narration, by speaker id (e.g. ``narrator`` or a
             cast id) -> voice; the episode's author chooses any preset voice.
+        music: optional external music bed; the synthesized score is the default.
         takes: the film, in order.
     """
 
@@ -212,6 +243,7 @@ class Plan(_Strict):
     cast: dict[str, CastMember] = Field(default_factory=dict)
     sets: dict[str, str] = Field(default_factory=dict)
     voices: dict[str, Voice] = Field(default_factory=dict)
+    music: Music | None = None
     takes: list[Take] = Field(min_length=1)
 
     @model_validator(mode="after")

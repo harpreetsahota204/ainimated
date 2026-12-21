@@ -25,7 +25,9 @@ Read the reference for the stage you are on — each one is short:
    factual claim gets a source line. **Human gate: the script must be approved before you
    draw anything.**
 2. **Plan** — write `plan.yaml` (takes → shots → pins anchored to narration words, `sfx`
-   cues). Validate with `uv run studio check episodes/<name>`.
+   cues). Optionally add a `music:` block for an external CC0 bed (see
+   `references/finish.md`); with no block the film uses the synthesized score. Validate with
+   `uv run studio check episodes/<name>`.
 3. **Voice** — **Human gate: ask whether to narrate with the local voice model or to make
    the film without narration.** The model is Qwen3-TTS CustomVoice: free and on-device,
    but it needs `uv sync --extra voice` and a one-time ~4.5 GB `uv run studio setup`. Never
@@ -51,7 +53,9 @@ Read the reference for the stage you are on — each one is short:
 5. **Render** — `uv run studio render episodes/<name>` checks the grid and frame count,
    upscales nearest 6x and encodes `build/picture.mp4`.
 6. **Finish** — `uv run studio finish episodes/<name>` burns captions in the pixel font and
-   muxes the sound mix into `episodes/<name>/episode.mp4`.
+   muxes the sound mix into `episodes/<name>/episode.mp4`. With a `music:` block it uses
+   that track as the bed (ducked under the voice, carved around cues); otherwise the
+   synthesized score.
 7. **QA** — `uv run studio qa episodes/<name>` writes `build/qa.json` and exits non-zero on a
    failed check. Fix and re-run until it passes, then **human gate: the film is watched.**
 
@@ -78,6 +82,8 @@ Read the reference for the stage you are on — each one is short:
 ## What exists today
 
 - `studio setup | check | voice [--dry-run|--mock|--silent] | clock | render | finish | qa | spend`
+- `studio music search|fetch` — CC0 track fetch (network, one-time, like `studio setup`):
+  an episode-relative `music:` block; the synth bed remains the offline default
 - `series/shorts/series.yaml` — the look contract (`look`, `lens`, `grid`, palette, cast)
 - `episodes/000-smoke/` — the working reference: `plan.yaml` and `scenes/render.py`. Read it
   before writing your own scene code.

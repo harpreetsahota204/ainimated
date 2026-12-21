@@ -22,6 +22,7 @@ from studio.clock import build_clock, load_clock
 from studio.episode import Episode, load_episode
 from studio.finish import finish
 from studio.ledger import Ledger
+from studio.plan import Music
 from studio.providers.base import GenerationRequest
 from studio.qa import probe, qa_video
 from studio.render import (
@@ -31,7 +32,7 @@ from studio.render import (
     upscale_nearest,
     validate_frame,
 )
-from studio.sound import SAMPLE_RATE, read_wav, tone, write_wav
+from studio.sound import SAMPLE_RATE, read_wav, stereo, tone, write_wav
 from studio.voice import mock_voice, real_voice, silent_voice
 from studio.words import load_words
 
@@ -271,6 +272,45 @@ def test_silent_voice_finishes_a_film_with_no_narration(tmp_path: Path) -> None:
     # The delivered mix still carries the score: no narration is not silence.
     mixed, _ = read_wav(film.mix.mix_path)
     assert float(np.max(np.abs(mixed))) > 0.01
+
+
+def test_finish_mixes_an_external_music_bed(tmp_path: Path) -> None:
+    """A plan music block makes finish use that file as the film's bed."""
+    episode = _tiny_episode(tmp_path)
+    track = episode.root / "assets" / "music" / "bed.wav"
+    write_wav(track, stereo(tone(330.0, 1.0)))
+    episode = replace(
+        episode,
+        plan=episode.plan.model_copy(
+            update={
+                "music": Music(
+                    track="assets/music/bed.wav",
+                    gain_db=-12.0,
+                    fade_in=0.1,
+                    fade_out=0.1,
+                )
+            }
+        ),
+    )
+
+    voice_dir = episode.build / "voice"
+    mock_voice(episode.plan, voice_dir / "voice.wav", voice_dir / "words.json")
+    heard = load_words(voice_dir / "words.json")
+    clock = build_clock(episode.plan, heard)
+    _write_frames(episode.root, clock.duration_frames, episode.series.grid)
+
+    film = finish(episode, clock, heard, voice_dir / "voice.wav")
+
+    report = qa_video(
+        film.path, fps=24, size=(128, 192), duration_frames=clock.duration_frames
+    )
+    assert report.passed, report.to_json()
+
+    # score.wav is the bed actually used: the external track, not the synth.
+    score, rate = read_wav(film.mix.score_path)
+    assert rate == SAMPLE_RATE
+    assert score.shape == (round(clock.duration_frames / clock.fps * SAMPLE_RATE), 2)
+    assert float(np.max(np.abs(score))) > 0.01
 
 
 class FakeTTS:

@@ -166,3 +166,58 @@ def test_mix_sound_writes_mastered_mix_and_aligned_cues(
     assert lufs is not None and true_peak is not None
     assert lufs == pytest.approx(-14.0, abs=1.0)
     assert true_peak <= -1.0
+
+
+@needs_ffmpeg
+def test_mix_sound_uses_an_external_music_bed(
+    tmp_path: Path,
+    plan_data: dict[str, JSONValue],
+    transcript: list[TimedToken],
+) -> None:
+    """A plan music block replaces the synth bed, looped and faded to film length."""
+    plan_data["music"] = {
+        "track": "assets/music/bed.wav",
+        "gain_db": -6.0,
+        "loop": True,
+        "fade_in": 0.2,
+        "fade_out": 0.2,
+    }
+    plan = Plan.model_validate(plan_data)
+    clock = build_clock(plan, transcript)
+    duration = clock.duration_frames / clock.fps
+
+    voice_path = tmp_path / "voice.wav"
+    write_wav(voice_path, _voice(duration))
+    # A one-second bed is shorter than the 7.5 s film, so the loop path is used.
+    bed_path = tmp_path / "bed.wav"
+    write_wav(bed_path, stereo(_voice(1.0, amplitude=0.4)))
+
+    result = mix_sound(
+        plan,
+        clock,
+        voice_path,
+        tmp_path / "audio" / "mix.wav",
+        music_path=bed_path,
+    )
+
+    score, rate = read_wav(result.score_path)
+    assert rate == SAMPLE_RATE
+    assert score.shape == (round(duration * SAMPLE_RATE), 2)
+    assert float(np.max(np.abs(score))) > 0.01
+    assert result.mix_path.is_file()
+
+
+def test_mix_sound_requires_the_bed_and_the_plan_to_agree(
+    tmp_path: Path,
+    plan_data: dict[str, JSONValue],
+    transcript: list[TimedToken],
+) -> None:
+    """A music block without a path (or the reverse) is a caller bug."""
+    plan_data["music"] = {"track": "assets/music/bed.wav"}
+    plan = Plan.model_validate(plan_data)
+    clock = build_clock(plan, transcript)
+    voice_path = tmp_path / "voice.wav"
+    write_wav(voice_path, _voice(clock.duration_frames / clock.fps))
+
+    with pytest.raises(ValueError, match="given together"):
+        mix_sound(plan, clock, voice_path, tmp_path / "audio" / "mix.wav")

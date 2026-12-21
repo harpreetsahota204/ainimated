@@ -21,6 +21,9 @@ Commands:
   ``<episode>/episode.mp4``.
 - ``studio qa EPISODE``: runs the format/motion/audio checks on the finished
   film and writes ``build/qa.json``.
+- ``studio music search|fetch``: finds CC0 audio on Openverse and downloads one
+  track plus a ``CREDITS.md``. These and the one-time voice model fetch are the
+  only commands that use the network; the film pipeline itself reads local files.
 - ``studio spend EPISODE``: prints the episode's spend per stage from its ledger.
 
 This CLI is the pipeline one episode at a time; to race models on making an
@@ -48,6 +51,7 @@ from studio.clock import Clock, build_clock, load_clock
 from studio.episode import Episode, EpisodeError, load_episode
 from studio.finish import FinishError, finish
 from studio.ledger import Ledger
+from studio.music import MusicError, fetch_music, search_music
 from studio.providers.base import ProviderError
 from studio.providers.qwen_tts import MODEL_ID, QwenTTSProvider
 from studio.qa import qa_video
@@ -286,6 +290,32 @@ def cmd_qa(args: argparse.Namespace) -> None:
         sys.exit(1)
 
 
+def cmd_music_search(args: argparse.Namespace) -> None:
+    """Prints CC0 tracks from Openverse for a query."""
+    try:
+        tracks = search_music(args.query, min_seconds=args.min_seconds, limit=args.limit)
+    except MusicError as error:
+        sys.exit(f"music search failed: {error}")
+    if not tracks:
+        print("no CC0 tracks matched; try a broader query or a lower --min-seconds")
+        return
+    for track in tracks:
+        print(f"{track.duration_label:>6}  {track.title} — {track.creator} [{track.source}]")
+        print(f"        id {track.id}")
+    print("next: uv run studio music fetch <id> --out episodes/<name>/assets/music")
+
+
+def cmd_music_fetch(args: argparse.Namespace) -> None:
+    """Downloads one CC0 track and writes its credits beside it."""
+    try:
+        result = fetch_music(args.track_id, args.out)
+    except MusicError as error:
+        sys.exit(f"music fetch failed: {error}")
+    print(f"wrote {result.path}")
+    print(f"credits: {result.credits_path}")
+    print(f"next: point plan.yaml's music.track at {result.path.name} (episode-relative)")
+
+
 def cmd_spend(args: argparse.Namespace) -> None:
     """Prints spend per stage and the total against the plan's budget."""
     plan = _load_or_exit(args.episode).plan
@@ -370,6 +400,30 @@ def build_parser() -> argparse.ArgumentParser:
     qa_cmd.add_argument("episode", type=Path)
     qa_cmd.add_argument("--video", type=Path, help="film to check (default: EPISODE/episode.mp4)")
     qa_cmd.set_defaults(handler=cmd_qa)
+
+    music = commands.add_parser("music", help="find and fetch a CC0 music bed (network)")
+    music_commands = music.add_subparsers(required=True, dest="music_command")
+    search = music_commands.add_parser("search", help="search Openverse for CC0 audio")
+    search.add_argument("query", help="free-text search, e.g. 'cinematic ambient'")
+    search.add_argument(
+        "--min-seconds",
+        type=float,
+        default=0.0,
+        help="drop tracks shorter than this, so the bed can cover the film",
+    )
+    search.add_argument("--limit", type=int, default=5, help="results to ask Openverse for")
+    search.set_defaults(handler=cmd_music_search)
+    fetch = music_commands.add_parser(
+        "fetch", help="download one result and write CREDITS.md beside it"
+    )
+    fetch.add_argument("track_id", help="the id printed by 'music search'")
+    fetch.add_argument(
+        "--out",
+        type=Path,
+        required=True,
+        help="folder for the track and CREDITS.md, e.g. episodes/<name>/assets/music",
+    )
+    fetch.set_defaults(handler=cmd_music_fetch)
 
     spend = commands.add_parser("spend", help="show spend per stage")
     spend.add_argument("episode", type=Path)

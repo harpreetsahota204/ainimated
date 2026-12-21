@@ -5,7 +5,8 @@ the voice WAV and transcript, and the clock, then:
 
 1. builds word-timed captions (``studio.captions``) and writes
    ``build/captions/captions.srt`` (and ``.ass`` for tools with libass);
-2. mixes the score, plan cues and voice (``studio.sound.mix_sound``) to
+2. mixes the music bed (the plan's `music.track` when set, otherwise the
+   synthesized score), plan cues and voice (``studio.sound.mix_sound``) to
    ``build/audio/mix.wav``;
 3. draws each active caption onto its logical frame in the pixel bitmap font
    (``studio.captions.burn_caption``), upscales nearest by the series factor
@@ -93,6 +94,11 @@ def finish(
     """
     if not voice_path.is_file():
         raise FinishError(f"missing voice file: {voice_path}")
+    music_path: Path | None = None
+    if episode.plan.music is not None:
+        music_path = episode.root / episode.plan.music.track
+        if not music_path.is_file():
+            raise FinishError(f"missing music track: {music_path}")
     if shutil.which("ffmpeg") is None:
         raise FinishError("ffmpeg is not installed")
 
@@ -105,8 +111,14 @@ def finish(
     ass_path.write_text(to_ass(captions, size=episode.plan.size))
     srt_path.write_text(to_srt(captions))
 
-    # 2. Sound: voice, score and plan cues mixed and mastered to -14 LUFS.
-    mix = mix_sound(episode.plan, clock, voice_path, episode.build / "audio" / "mix.wav")
+    # 2. Sound: voice, music bed and plan cues mixed and mastered to -14 LUFS.
+    mix = mix_sound(
+        episode.plan,
+        clock,
+        voice_path,
+        episode.build / "audio" / "mix.wav",
+        music_path=music_path,
+    )
 
     # 3. Picture: logical frames + caption overlay, upscaled nearest, with audio.
     logical = episode.series.grid

@@ -1,17 +1,18 @@
 """Synthesizes sound effects, the music bed, and the voice-led final mix.
 
-Everything is original, deterministic synthesis: no samples and no paid calls.
-``studio.clock`` places every plan cue on a frame, ``mix_sound`` aligns each cue
-by its measured peak
-on that frame, ducks the synthwave score under the narration, and masters the
-mix to -14 LUFS / -2 dBTP with ffmpeg's two-pass loudnorm.
+Sound effects and the fallback bed are original, deterministic synthesis: no
+samples and no paid calls. An episode may instead name a local CC0 track in
+``plan.yaml``; either bed is ducked under the narration and mastered to
+-14 LUFS / -2 dBTP with ffmpeg's two-pass loudnorm. ``studio.clock`` places
+every plan cue on a frame, and ``mix_sound`` aligns each cue by its measured
+peak on that frame.
 
 Entry points:
 - ``mix_sound``: the stage entry point; writes ``mix.wav`` plus the ``score``,
   ``nonvoice`` and ``mix_raw`` stems alongside it and returns a ``MixResult``.
 - ``make_sfx``: the cue vocabulary a ``plan.yaml`` names in ``sfx[].cue``.
-- ``synthesize_score``, ``master_loudness``: the two halves of ``mix_sound``,
-  usable on their own.
+- ``synthesize_score``, ``load_music_bed``, ``master_loudness``: the bed and
+  mastering halves of ``mix_sound``, usable on their own.
 
 Called by the sound stage of the pipeline; ``studio.qa`` verifies the
 ``nonvoice`` stem and the mastered mix.
@@ -22,6 +23,7 @@ from __future__ import annotations
 import json
 import math
 import re
+import shutil
 import subprocess
 import wave
 from dataclasses import asdict, dataclass
@@ -61,6 +63,10 @@ DUCK_DB: float = 12.0
 CUE_SPACE_SAMPLES: int = 3840
 CUE_RAMP_SAMPLES: int = 960
 CUE_SPACE_GAIN: float = 0.65
+
+# A looped external bed joins its tail to its head over this window, so the
+# seam does not click; tracks longer than the film are simply trimmed.
+MUSIC_LOOP_CROSSFADE_S: float = 0.2
 
 
 @dataclass(frozen=True)
@@ -418,6 +424,20 @@ def synthesize_score(duration: float, voice: np.ndarray, bpm: float = DEFAULT_BP
     ).astype(np.float32)
     score *= gains[:, None]
 
+    return _duck_under_voice(score, voice)
+
+
+def _duck_under_voice(bed: np.ndarray, voice: np.ndarray) -> np.ndarray:
+    """Ducks a stereo bed under active narration.
+
+    Args:
+        bed: film-length stereo float32 samples, modified in place.
+        voice: film-length mono narration; trimmed or zero-padded to the bed.
+
+    Returns:
+        The ducked bed, shaped like ``bed``.
+    """
+    length = len(bed)
     # Duck roughly 12 dB under active narration so technical words survive the mix.
     voice = voice[:length]
     if len(voice) < length:
@@ -437,8 +457,8 @@ def synthesize_score(duration: float, voice: np.ndarray, bpm: float = DEFAULT_BP
         activity = np.zeros(length, dtype=np.float32)
     activity = np.clip(activity / DUCK_THRESHOLD, 0, 1).astype(np.float32)
     duck = np.power(10, -DUCK_DB * activity / 20).astype(np.float32)
-    score *= duck[:, None]
-    return score
+    bed *= duck[:, None]
+    return bed
 
 
 def _carve_cue_space(score: np.ndarray, center: int) -> None:
@@ -459,6 +479,145 @@ def _carve_cue_space(score: np.ndarray, center: int) -> None:
     score[start : start + ramp] *= down
     score[start + ramp : end - ramp] *= CUE_SPACE_GAIN
     score[end - ramp : end] *= up
+
+
+def decode_audio(path: Path) -> np.ndarray:
+    """Decodes any ffmpeg-readable audio file to 48 kHz stereo floats.
+
+    Args:
+        path: the source file (MP3, WAV, OGG, ...).
+
+    Returns:
+        Float32 samples shaped ``(samples, 2)`` at ``SAMPLE_RATE``.
+
+    Raises:
+        ValueError: ffmpeg is missing, cannot decode the file, or produces no
+            audio.
+    """
+    if shutil.which("ffmpeg") is None:
+        raise ValueError("ffmpeg is not installed")
+    try:
+        result = subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-v",
+                "error",
+                "-i",
+                str(path),
+                "-f",
+                "f32le",
+                "-acodec",
+                "pcm_f32le",
+                "-ac",
+                "2",
+                "-ar",
+                str(SAMPLE_RATE),
+                "-",
+            ],
+            capture_output=True,
+            check=True,
+        )
+    except subprocess.CalledProcessError as error:
+        detail = error.stderr.decode("utf-8", "replace")[-400:]
+        raise ValueError(f"ffmpeg could not decode {path}: {detail}") from error
+    samples = np.frombuffer(result.stdout, dtype="<f4")
+    if samples.size == 0:
+        raise ValueError(f"ffmpeg decoded no audio from {path}")
+    if samples.size % 2:
+        samples = samples[:-1]
+    return np.ascontiguousarray(samples.reshape(-1, 2))
+
+
+def load_music_bed(
+    path: Path,
+    duration: float,
+    *,
+    gain_db: float,
+    loop: bool,
+    fade_in: float,
+    fade_out: float,
+) -> np.ndarray:
+    """Loads an external bed, fitting it to the film and applying gain and fades.
+
+    A track longer than the film is trimmed; a shorter one is repeated with a
+    short crossfade at each seam when ``loop`` is set, or padded with silence
+    when it is not.
+
+    Args:
+        path: the audio file, in any format ffmpeg reads.
+        duration: film length in seconds.
+        gain_db: bed level relative to the decoded samples.
+        loop: repeat a short track to cover the film.
+        fade_in: fade-in length in seconds.
+        fade_out: fade-out length in seconds.
+
+    Returns:
+        Film-length stereo float32 samples.
+
+    Raises:
+        ValueError: the file cannot be decoded.
+    """
+    length = round(duration * SAMPLE_RATE)
+    track = decode_audio(path)
+    if length <= 0:
+        return np.zeros((0, 2), dtype=np.float32)
+    if len(track) >= length:
+        bed = track[:length].copy()
+    elif loop:
+        bed = _loop_bed(track, length)
+    else:
+        bed = np.zeros((length, 2), dtype=np.float32)
+        bed[: len(track)] = track
+    bed *= 10 ** (gain_db / 20)
+    _fade_bed(bed, fade_in, fade_out)
+    return bed
+
+
+def _loop_bed(track: np.ndarray, length: int) -> np.ndarray:
+    """Repeats a bed to ``length``, crossfading each seam into the track's head.
+
+    Args:
+        track: stereo samples shorter than ``length``.
+        length: requested sample count.
+
+    Returns:
+        The looped stereo bed, exactly ``length`` samples.
+    """
+    fade = min(round(MUSIC_LOOP_CROSSFADE_S * SAMPLE_RATE), len(track) // 4)
+    if fade <= 0:
+        return np.tile(track, (math.ceil(length / len(track)), 1))[:length]
+    out = track.copy()
+    ramp = np.linspace(0.0, 1.0, fade, dtype=np.float32)[:, None]
+    while len(out) < length:
+        # Blend the previous loop's tail into the next loop's head, then drop
+        # the head we already blended so the join costs one fade, not two.
+        head = track[:fade]
+        out[-fade:] = out[-fade:] * (1.0 - ramp) + head * ramp
+        out = np.vstack([out, track[fade:]])
+    return out[:length]
+
+
+def _fade_bed(bed: np.ndarray, fade_in: float, fade_out: float) -> None:
+    """Applies linear fades to a stereo bed in place, clamped to its length.
+
+    Args:
+        bed: stereo float32 samples.
+        fade_in: fade-in length in seconds.
+        fade_out: fade-out length in seconds.
+    """
+    length = len(bed)
+    if length == 0:
+        return
+    for seconds, at_start in ((fade_in, True), (fade_out, False)):
+        count = min(round(seconds * SAMPLE_RATE), length)
+        if count <= 0:
+            continue
+        ramp = np.linspace(0.0, 1.0, count, endpoint=False, dtype=np.float32)
+        if at_start:
+            bed[:count] *= ramp[:, None]
+        else:
+            bed[length - count :] *= ramp[::-1][:, None]
 
 
 def master_loudness(raw_path: Path, final_path: Path) -> None:
@@ -528,28 +687,33 @@ def mix_sound(
     voice_path: Path,
     out_path: Path,
     *,
+    music_path: Path | None = None,
     bpm: float = DEFAULT_BPM,
     sfx_gain: float = DEFAULT_SFX_GAIN,
 ) -> MixResult:
-    """Builds the score, SFX stem, voice mix, and mastered delivery WAV.
+    """Builds the music bed, SFX stem, voice mix, and mastered delivery WAV.
 
-    Writes ``score.wav``, ``nonvoice.wav``, ``mix_raw.wav`` and the mastered
+    Writes ``score.wav`` (the bed actually used: the plan's track or the
+    synthesized score), ``nonvoice.wav``, ``mix_raw.wav`` and the mastered
     ``out_path`` in ``out_path``'s folder. The voice file is placed at
     ``plan.lead_in`` seconds so it lines up with the clock's frames.
 
     Args:
-        plan: the episode plan (supplies ``lead_in``).
+        plan: the episode plan (supplies ``lead_in`` and the ``music`` block).
         clock: the timed film (supplies duration and cue frames).
         voice_path: 48 kHz mono PCM16 narration WAV.
         out_path: destination for the mastered mix, normally ``build/audio/mix.wav``.
-        bpm: tempo of the music bed.
+        music_path: the plan's external bed; None uses the synthesized score.
+        bpm: tempo of the synthesized score (ignored with an external bed).
         sfx_gain: linear gain applied to every plan cue.
 
     Returns:
         Paths written and the placed cue records.
 
     Raises:
-        ValueError: the voice is not 48 kHz mono PCM16, or a cue name is unknown.
+        ValueError: the voice is not 48 kHz mono PCM16, a cue name is unknown,
+            the music block and ``music_path`` disagree, or the bed cannot be
+            decoded.
         RuntimeError: ffmpeg loudnorm mastering fails.
     """
     duration = clock.duration_frames / clock.fps
@@ -565,7 +729,20 @@ def mix_sound(
     place(film_voice, voice, round(plan.lead_in * SAMPLE_RATE))
     film_voice *= 0.8 / max(1e-6, float(np.max(np.abs(film_voice))))
 
-    score = synthesize_score(duration, film_voice, bpm=bpm)
+    if (plan.music is None) != (music_path is None):
+        raise ValueError("plan.music and music_path must be given together")
+    if plan.music is not None and music_path is not None:
+        score = load_music_bed(
+            music_path,
+            duration,
+            gain_db=plan.music.gain_db,
+            loop=plan.music.loop,
+            fade_in=plan.music.fade_in,
+            fade_out=plan.music.fade_out,
+        )
+        score = _duck_under_voice(score, film_voice)
+    else:
+        score = synthesize_score(duration, film_voice, bpm=bpm)
     sfx_mix = np.zeros((length, 2), dtype=np.float32)
     records: list[CueRecord] = []
     for take in clock.takes:
