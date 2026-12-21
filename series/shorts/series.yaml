@@ -1,25 +1,30 @@
 # Shorts: the series identity. Every episode inherits this file unchanged.
 # Schema: studio/series.py. Edit here, never per episode, so the channel keeps one look.
 
-# Pixel art animation: every frame is drawn on a low-resolution grid of visible square
-# pixels and upscaled nearest-neighbour. "8-bit" here is the aesthetic, not a
-# hardware palette limit: any colour is allowed, and shading/gradients are faked with
-# checkerboard or patterned pixel dither rather than smooth blends. This block is the style
-# contract; per-episode scene code in any language draws to it.
+# Hi-bit pixel-art story films (chosen 2026-12-16, restated 2026-12-21): modern pixel art
+# on a visible square grid, upscaled nearest-neighbour. "8-bit" is only a public shorthand;
+# the picture is hi-bit: readable faces, richer colour, cel-shaded volume, local pixel glow.
+# This block is the style contract; per-episode scene code in any language draws to it.
 look: >
-  Pixel art animation. Every frame is drawn on the logical grid below (one logical pixel is one
-  visible square) and shown upscaled by an integer factor with nearest-neighbour only: no
-  anti-aliasing, no blur, no smooth resampling. Shading and gradients are faked with
-  checkerboard and patterned pixel dots, never smooth colour blends. Any colour may be used;
-  the palette below is the house accent set, not a limit. Crisp pixel edges, flat colour
-  blocks, bitmap type only; no photographic or vector-smooth shapes. Motion is animated on
-  twos (12 poses per second on a 24 fps timeline) for characters and poses; camera moves and
-  dither transitions may use every frame.
+  Hi-bit pixel-art story films. Draw every frame on the logical grid below as modern pixel
+  art: crisp squares, a larger palette, and enough detail that a face, a gear, or a machine
+  reads on a phone. People have readable faces, 1-pixel outlines, and silhouettes that hold.
+  Shade with cel-shaded volume: hard bands of light and shadow. Lighting may step through
+  many colours so it feels smooth; every step stays a hard pixel. Glow is local bright
+  pixels around a source. One logical pixel is one visible square, shown upscaled by an
+  integer factor with nearest-neighbour only: no anti-aliasing, no blur, no smooth
+  resampling. Any colour may be used; the palette below is the house accent set. Light and
+  colour follow the story. Wide shots place the room or street; close shots give the face
+  and the beat. When a story needs a machine, a pixelated cutaway may fill the frame. Camera,
+  machines, and lighting may move every frame; character acting stays readable, with holds
+  and snaps. Sound hits land with the moving part they belong to. A 3D scene is allowed when
+  it is rasterized onto this grid with hard pixel edges. Bitmap type only.
 
 lens: >
-  Close shots are their own pixel composition, not a blurred background: a larger character
-  sprite, a simpler background of two or three values, and a dither gradient behind the
-  subject so the face reads on a phone.
+  Close shots are their own composition: a larger character whose face and acting read
+  clearly, 1-pixel outlines intact, a simpler background, and local glow or shade so the
+  performance lands on a phone. A machine cutaway is its own composition too: the working
+  parts fill the frame and stay readable.
 
 # The logical pixel grid; the pipeline upscales it to the plan's output size (1080x1920 is 6x).
 grid: [180, 320]
