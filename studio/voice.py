@@ -1,7 +1,8 @@
 """The voice stage: produces ``voice.wav`` and its word transcript.
 
-Two routes share the same output contract (a 48 kHz mono PCM16 WAV of the
-narration plus a faster-whisper JSON transcript at ``build/voice/words.json``):
+Three routes share the same output contract (a 48 kHz mono PCM16 WAV of the
+narration plus a faster-whisper JSON transcript at ``build/voice/words.json``),
+so every later stage treats them alike:
 
 - ``real_voice``: the local Qwen3-TTS CustomVoice model, one preset speaker per
   shot's ``speaker`` (so the episode's author picks a voice for any character).
@@ -9,10 +10,15 @@ narration plus a faster-whisper JSON transcript at ``build/voice/words.json``):
   shots are joined into one narration WAV, and faster-whisper measures the word
   timings. ``studio voice`` runs this by default; ``--dry-run`` prices it only.
 - ``mock_voice``: a deterministic stand-in that speaks the plan's words at a
-  fixed pace with a soft tone per word — the ``--mock`` flag.
+  fixed pace with a soft tone per word — the ``--mock`` flag. Tests and races
+  use it because its timings are exact and every audio stage gets a signal.
+- ``silent_voice``: no narration at all — the same word timings and a silent
+  WAV, so the film is score and sound effects only. This is the route for an
+  episode whose author declined the local model (``--silent``); the words still
+  drive the clock and the captions.
 
-Entry points: ``real_voice`` and ``mock_voice``, called by ``studio voice``
-(``studio.cli``).
+Entry points: ``real_voice``, ``mock_voice`` and ``silent_voice``, called by
+``studio voice`` (``studio.cli``).
 """
 
 from __future__ import annotations
@@ -49,13 +55,13 @@ MOCK_TONE_GAIN: float = 0.25
 
 
 @dataclass(frozen=True)
-class MockVoiceResult:
-    """The files a mock voice run wrote.
+class StandInVoiceResult:
+    """The files a stand-in voice run wrote (the mock tone or the silent track).
 
     Attributes:
-        voice_path: the synthesized WAV.
+        voice_path: the written WAV.
         words_path: the faster-whisper JSON transcript.
-        words: number of words spoken.
+        words: number of words timed.
         duration_seconds: length of the voice WAV.
     """
 
@@ -87,20 +93,15 @@ def narration_words(plan: Plan) -> list[str]:
     return words
 
 
-def mock_voice(plan: Plan, voice_path: Path, words_path: Path) -> MockVoiceResult:
-    """Synthesizes a stand-in voice WAV and matching word transcript.
-
-    Each narration word gets a fixed slot at ``PACE_WPS``; the WAV places a
-    soft tone in each word's slot, and the transcript reports each word's
-    exact start and end in the faster-whisper format ``studio.words`` reads.
+def _word_layout(plan: Plan) -> tuple[list[dict[str, object]], float]:
+    """Lays the plan's narration words on the fixed-pace grid.
 
     Args:
         plan: the episode plan (supplies the narration words).
-        voice_path: destination WAV (48 kHz mono PCM16).
-        words_path: destination transcript JSON.
 
     Returns:
-        The result with word count and duration.
+        The faster-whisper word entries (each word's start and end) and the
+        track duration: the last word's end plus ``TAIL_S``.
 
     Raises:
         ValueError: the plan has no narration words.
@@ -118,8 +119,41 @@ def mock_voice(plan: Plan, voice_path: Path, words_path: Path) -> MockVoiceResul
         end = round(start + word_duration, 4)
         entries.append({"word": f" {word}", "start": start, "end": end})
         last_end = end
+    return entries, round(last_end + TAIL_S, 4)
 
-    duration = last_end + TAIL_S
+
+def _write_transcript(entries: list[dict[str, object]], words_path: Path) -> None:
+    """Writes word entries as the faster-whisper JSON transcript ``studio.words`` reads.
+
+    Args:
+        entries: word entries from ``_word_layout``.
+        words_path: destination transcript JSON.
+    """
+    transcript = {"segments": [{"words": entries}]}
+    words_path.parent.mkdir(parents=True, exist_ok=True)
+    words_path.write_text(json.dumps(transcript, indent=2))
+
+
+def mock_voice(plan: Plan, voice_path: Path, words_path: Path) -> StandInVoiceResult:
+    """Synthesizes a stand-in voice WAV and matching word transcript.
+
+    Each narration word gets a fixed slot at ``PACE_WPS``; the WAV places a
+    soft tone in each word's slot, and the transcript reports each word's
+    exact start and end in the faster-whisper format ``studio.words`` reads.
+
+    Args:
+        plan: the episode plan (supplies the narration words).
+        voice_path: destination WAV (48 kHz mono PCM16).
+        words_path: destination transcript JSON.
+
+    Returns:
+        The result with word count and duration.
+
+    Raises:
+        ValueError: the plan has no narration words.
+    """
+    entries, duration = _word_layout(plan)
+
     signal = np.zeros(round(duration * SAMPLE_RATE), dtype=np.float32)
     for index, entry in enumerate(entries):
         start = float(entry["start"])  # type: ignore[arg-type]
@@ -130,10 +164,32 @@ def mock_voice(plan: Plan, voice_path: Path, words_path: Path) -> MockVoiceResul
         place(signal, note, round(start * SAMPLE_RATE), gain=MOCK_TONE_GAIN)
     write_wav(voice_path, signal, SAMPLE_RATE)
 
-    transcript = {"segments": [{"words": entries}]}
-    words_path.parent.mkdir(parents=True, exist_ok=True)
-    words_path.write_text(json.dumps(transcript, indent=2))
-    return MockVoiceResult(voice_path, words_path, len(words), round(duration, 4))
+    _write_transcript(entries, words_path)
+    return StandInVoiceResult(voice_path, words_path, len(entries), duration)
+
+
+def silent_voice(plan: Plan, voice_path: Path, words_path: Path) -> StandInVoiceResult:
+    """Writes a silent narration track and its word transcript: no voice at all.
+
+    The transcript times the plan's words exactly as ``mock_voice`` does, so the
+    clock and the captions are identical to a narrated film; only the WAV has no
+    signal. The film ends up with its score and sound effects, nothing spoken.
+
+    Args:
+        plan: the episode plan (supplies the narration words).
+        voice_path: destination WAV (48 kHz mono PCM16, all zeros).
+        words_path: destination transcript JSON.
+
+    Returns:
+        The result with word count and duration.
+
+    Raises:
+        ValueError: the plan has no narration words.
+    """
+    entries, duration = _word_layout(plan)
+    write_wav(voice_path, np.zeros(round(duration * SAMPLE_RATE), dtype=np.float32), SAMPLE_RATE)
+    _write_transcript(entries, words_path)
+    return StandInVoiceResult(voice_path, words_path, len(entries), duration)
 
 
 @dataclass(frozen=True)

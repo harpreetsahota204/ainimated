@@ -26,13 +26,23 @@ Read the reference for the stage you are on — each one is short:
    draw anything.**
 2. **Plan** — write `plan.yaml` (takes → shots → pins anchored to narration words, `sfx`
    cues). Validate with `uv run studio check episodes/<name>`.
-3. **Voice** — `uv run studio voice episodes/<name>` synthesizes with the local Qwen3-TTS
-   CustomVoice model ($0; `--dry-run` only prices, `--mock` gives a free stand-in voice,
-   `--device cpu` runs off Apple Silicon). If the model is not installed yet, run
-   `uv sync --extra voice` then `uv run studio setup` once. Each shot is spoken by its
-   `speaker:` from the plan's `voices:` block: choose any of the nine preset speakers
-   (`vivian`, `serena`, `uncle_fu`, `dylan`, `eric`, `ryan`, `aiden`, `ono_anna`, `sohee`)
-   for the narrator or any character, with an optional `instruct:` style direction.
+3. **Voice** — **Human gate: ask whether to narrate with the local voice model or to make
+   the film without narration.** The model is Qwen3-TTS CustomVoice: free and on-device,
+   but it needs `uv sync --extra voice` and a one-time ~4.5 GB `uv run studio setup`. Never
+   install it without a yes.
+   - **Model route:** `uv run studio voice episodes/<name>` synthesizes every shot ($0;
+     `--dry-run` only prices, `--device cpu` runs off Apple Silicon). Each shot is spoken by
+     its `speaker:` from the plan's `voices:` block: any of the nine preset speakers
+     (`vivian`, `serena`, `uncle_fu`, `dylan`, `eric`, `ryan`, `aiden`, `ono_anna`,
+     `sohee`) for the narrator or any character, with an optional `instruct:` direction.
+   - **No-narration route:** `uv run studio voice episodes/<name> --silent` writes a silent
+     narration track, so the film is its score and sound effects; it needs no extra and no
+     download. Keep the plan's `voices:` block (the schema requires a speaker per shot) —
+     the silent route ignores the speakers, and each shot's words still time the clock and
+     burn as captions.
+   - `--mock` is neither route: an audible per-word tone for tests and races, never the
+     answer to "don't use the model".
+
    Then `uv run studio clock episodes/<name>` writes `build/clock.json` — the single time
    source.
 4. **Scene code** — write the episode's scene code in `episodes/<name>/scenes/` in whatever
@@ -57,13 +67,17 @@ Read the reference for the stage you are on — each one is short:
 - **The clock is the only time source.** Every shot, pin and cue time comes from
   `build/clock.json`; never type a time in seconds into scene code.
 - **Stay inside `episodes/<name>/`.** Do not edit `studio/`, `series/`, or other episodes.
+- **Ask before using the voice model.** The local Qwen3-TTS model is a ~4.5 GB download;
+  get a yes for it, or the user's choice of `--silent` (score and sound effects only),
+  before the voice stage. `--mock` is a test stand-in, never the answer to "no model".
 - **The pipeline calls no hosted model API.** The picture is code and costs $0; the voice is
   a local model and costs $0. Model calls go through the gateway (dry-run by default).
-  `studio voice` synthesizes by default; `--dry-run` prices only and `--mock` is the stand-in.
+  `studio voice` synthesizes by default; `--dry-run` prices only, `--mock` is the audible
+  stand-in, and `--silent` writes no narration.
 
 ## What exists today
 
-- `studio setup | check | voice [--dry-run|--mock] | clock | render | finish | qa | spend`
+- `studio setup | check | voice [--dry-run|--mock|--silent] | clock | render | finish | qa | spend`
 - `series/shorts/series.yaml` — the look contract (`look`, `lens`, `grid`, palette, cast)
 - `episodes/000-smoke/` — the working reference: `plan.yaml` and `scenes/render.py`. Read it
   before writing your own scene code.

@@ -32,7 +32,7 @@ from studio.render import (
     validate_frame,
 )
 from studio.sound import SAMPLE_RATE, read_wav, tone, write_wav
-from studio.voice import mock_voice, real_voice
+from studio.voice import mock_voice, real_voice, silent_voice
 from studio.words import load_words
 
 # A one-shot episode on a 64x96 logical grid, upscaled 2x to 128x192.
@@ -241,6 +241,36 @@ def test_finish_builds_a_film_that_passes_qa(tmp_path: Path) -> None:
         result.path, fps=24, size=(128, 192), duration_frames=clock.duration_frames
     )
     assert report.passed, report.to_json()
+
+
+def test_silent_voice_finishes_a_film_with_no_narration(tmp_path: Path) -> None:
+    """The silent route keeps clock and captions, writes no narration, and passes QA.
+
+    This is the route for an author who declined the local model: the film's
+    audio is its score and sound cues, not the mock voice's per-word tones.
+    """
+    episode = _tiny_episode(tmp_path)
+    voice_dir = episode.build / "voice"
+    result = silent_voice(episode.plan, voice_dir / "voice.wav", voice_dir / "words.json")
+    heard = load_words(voice_dir / "words.json")
+    clock = build_clock(episode.plan, heard)
+    _write_frames(episode.root, clock.duration_frames, episode.series.grid)
+
+    samples, rate = read_wav(voice_dir / "voice.wav")
+    assert rate == SAMPLE_RATE
+    assert not samples.any(), "the silent route must write no narration signal"
+    assert result.words == 2
+    assert clock.match_ratio == 1.0
+
+    film = finish(episode, clock, heard, voice_dir / "voice.wav")
+    report = qa_video(
+        film.path, fps=24, size=(128, 192), duration_frames=clock.duration_frames
+    )
+    assert report.passed, report.to_json()
+
+    # The delivered mix still carries the score: no narration is not silence.
+    mixed, _ = read_wav(film.mix.mix_path)
+    assert float(np.max(np.abs(mixed))) > 0.01
 
 
 class FakeTTS:

@@ -2,8 +2,8 @@
 
 The voice command changed from opt-in (``--spend``) to real-by-default, so these
 tests pin the routing: no flag synthesizes, ``--dry-run`` prices only, ``--mock``
-writes the stand-in, and ``studio setup`` fetches the weights without loading
-the model.
+writes the audible stand-in, ``--silent`` writes no narration, and ``studio
+setup`` fetches the weights without loading the model.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ import pytest
 from studio import cli
 from studio.providers.base import ProviderError
 from studio.providers.qwen_tts import MODEL_ID, QwenTTSProvider
-from studio.voice import MockVoiceResult, RealVoiceResult
+from studio.voice import RealVoiceResult, StandInVoiceResult
 
 
 class FakeEpisode:
@@ -44,6 +44,7 @@ def _voice_args(root: Path, **overrides: object) -> argparse.Namespace:
     values: dict[str, object] = {
         "episode": root,
         "mock": False,
+        "silent": False,
         "dry_run": False,
         "spend": False,
         "device": "cpu",
@@ -122,10 +123,10 @@ def test_voice_mock_route_skips_the_model(
     episode = FakeEpisode(tmp_path)
     called: dict[str, bool] = {}
 
-    def fake_mock(plan: object, voice_path: Path, words_path: Path) -> MockVoiceResult:
+    def fake_mock(plan: object, voice_path: Path, words_path: Path) -> StandInVoiceResult:
         """Records the route and returns a stand-in result."""
         called["mock"] = True
-        return MockVoiceResult(voice_path, words_path, 2, 1.0)
+        return StandInVoiceResult(voice_path, words_path, 2, 1.0)
 
     def fail_real(*args: object, **kwargs: object) -> RealVoiceResult:
         """Fails if the mock route accidentally reaches the real stage."""
@@ -140,10 +141,51 @@ def test_voice_mock_route_skips_the_model(
     assert called == {"mock": True}
 
 
+def test_voice_silent_route_skips_the_model(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """``--silent`` writes no narration and never calls the real voice stage.
+
+    This is the route for an author who declined the local model: the film keeps
+    its score and sound effects, and nothing is spoken.
+    """
+    episode = FakeEpisode(tmp_path)
+    called: dict[str, bool] = {}
+
+    def fake_silent(plan: object, voice_path: Path, words_path: Path) -> StandInVoiceResult:
+        """Records the route and returns a silent-track result."""
+        called["silent"] = True
+        return StandInVoiceResult(voice_path, words_path, 2, 1.0)
+
+    def fail_real(*args: object, **kwargs: object) -> RealVoiceResult:
+        """Fails if the silent route accidentally reaches the real stage."""
+        raise AssertionError("real voice should not run for --silent")
+
+    monkeypatch.setattr(cli, "_load_or_exit", lambda root: episode)
+    monkeypatch.setattr(cli, "silent_voice", fake_silent)
+    monkeypatch.setattr(cli, "real_voice", fail_real)
+
+    cli.cmd_voice(_voice_args(tmp_path, silent=True))
+
+    assert called == {"silent": True}
+
+
 def test_mock_and_dry_run_are_rejected_together(tmp_path: Path) -> None:
     """The two routes contradict each other, so the command refuses both."""
     with pytest.raises(SystemExit, match="choose one route"):
         cli.cmd_voice(_voice_args(tmp_path, mock=True, dry_run=True))
+
+
+def test_mock_and_silent_are_rejected_together(tmp_path: Path) -> None:
+    """A film cannot both speak with the stand-in and have no narration."""
+    with pytest.raises(SystemExit, match="choose one route"):
+        cli.cmd_voice(_voice_args(tmp_path, mock=True, silent=True))
+
+
+def test_silent_and_dry_run_are_rejected_together(tmp_path: Path) -> None:
+    """``--silent`` writes files, so pricing them makes no sense."""
+    with pytest.raises(SystemExit, match="choose one route"):
+        cli.cmd_voice(_voice_args(tmp_path, silent=True, dry_run=True))
 
 
 class FakeProvider:
