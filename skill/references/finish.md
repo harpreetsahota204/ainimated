@@ -27,7 +27,9 @@ frames and the voice:
 - **Voice:** `studio voice` synthesizes each shot with its `speaker:` from the plan's
   `voices:` block (any of the nine Qwen3-TTS CustomVoice preset speakers, per narrator or
   character), then faster-whisper measures word timings; the joined WAV is placed at
-  `plan.lead_in` seconds so it lines up with the clock's frames.
+  `plan.lead_in` seconds so it lines up with the clock's frames. On the no-narration route
+  (`studio voice --silent`) that WAV is silent, the score plays without ducking, and the
+  captions still burn from the same words.
 - **Mastering:** two-pass loudness normalisation to **−14 LUFS** integrated, true peak under
   −2 dBTP (`build/audio/mix.wav`; stems `score.wav`, `nonvoice.wav`, `mix_raw.wav` beside it).
 

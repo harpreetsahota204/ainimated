@@ -14,10 +14,15 @@ for what `studio` is and what each module does. If you are making an episode, us
   or `build/logical.mp4`. Never draw at 1080x1920; `studio render` upscales nearest.
 - **The voiceover is natural speech** — full conversational sentences, not caption-style
   fragments.
+- **The voice route is the user's decision, not an assumption.** Before the voice stage, ask
+  whether to narrate with the local Qwen3-TTS model (~4.5 GB, free, on-device) or to make
+  the film without narration (`studio voice --silent`: score and sound effects only). Do
+  not install the model without a yes, and do not treat `--mock` as the no-model answer —
+  it is an audible test/race stand-in.
 - **The pipeline calls no hosted model API.** Model calls go through `studio.gateway`
   (dry-run by default, cache, ledger); the only model is the local, free voice.
-  `studio voice` synthesizes by default; `--dry-run` prices only and `--mock` is the
-  free stand-in.
+  `studio voice` synthesizes by default; `--dry-run` prices only, `--mock` is the free
+  audible stand-in, and `--silent` writes no narration at all.
 - **No fixed default voice.** Voices are chosen per episode/character in `plan.yaml`.
 
 ## Before finishing any change

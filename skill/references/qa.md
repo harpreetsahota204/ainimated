@@ -33,7 +33,9 @@ QA only checks craft. A film can pass every number and still not be a story.
 
 ```bash
 uv run studio check episodes/<name>     # plan + series schema
-uv run studio voice episodes/<name> --mock
+uv run studio voice episodes/<name>            # local model narration
+uv run studio voice episodes/<name> --silent   # no narration: score + sfx only
+uv run studio voice episodes/<name> --mock     # audible stand-in (tests, races)
 uv run studio clock episodes/<name>     # build/clock.json
 uv run studio render episodes/<name>    # build/picture.mp4
 uv run studio finish episodes/<name>    # episode.mp4

@@ -8,9 +8,10 @@ drawn entirely by code. An episode carries its own scene code; a small Python pa
 around it.
 
 Studio is **standalone and self-contained**. It has no API keys, no account and no
-dependency on Nexus or any hosted service. The only model it uses is a local voice model
-(Qwen3-TTS CustomVoice), which runs on your machine and costs nothing; the picture is
-drawn by code. It runs offline once its dependencies are installed.
+dependency on Nexus or any hosted service. The only model it can use is a local voice
+model (Qwen3-TTS CustomVoice), which runs on your machine and costs nothing; you may also
+choose a film with no narration. The picture is drawn by code. It runs offline once its
+dependencies are installed.
 
 ## Start here
 
@@ -25,13 +26,29 @@ either, use the by-hand path in this README.
 ## Requirements
 
 - Python 3.12+, [`uv`](https://docs.astral.sh/uv/), and `ffmpeg` on `PATH`
-- For the voice: `uv sync --extra voice` pulls in `qwen-tts`, `soundfile`, `torch`
-  and `faster-whisper`; `uv run studio setup` then downloads the ~4.5 GB model
-  once. The model runs locally and costs $0. It defaults to Apple Silicon (`mps`);
-  `studio voice --device cpu` runs it on other hardware. To pin a model revision,
-  pass the same `--revision <commit>` to `studio setup` and `studio voice`. Without the
-  extra, `studio voice --mock` gives a free stand-in voice and the whole pipeline still
-  runs.
+- For narration, choose one:
+  - **Local model (default):** `uv sync --extra voice` pulls in `qwen-tts`, `soundfile`,
+    `torch` and `faster-whisper`; `uv run studio setup` then downloads the ~4.5 GB model
+    once. The model runs locally and costs $0. It defaults to Apple Silicon (`mps`);
+    `studio voice --device cpu` runs it on other hardware. To pin a model revision,
+    pass the same `--revision <commit>` to `studio setup` and `studio voice`.
+  - **No narration:** `studio voice --silent` needs no extra and no download. It writes a
+    silent narration track, so the film is its score and sound effects; the plan's words
+    still time the clock and burn as captions.
+
+## Choose the voice
+
+Before the voice stage, decide how the film speaks — your agent should ask, not assume:
+
+- **Narrate with the local Qwen3-TTS model.** What a bare `studio voice` runs: free and
+  on-device, but needs the `voice` extra and the one-time ~4.5 GB download above.
+- **Make the film without narration.** Run `studio voice --silent`: the score and sound
+  effects carry the film, and captions still appear. No model, no download.
+
+`--mock` is neither choice: it is an audible per-word tone used by tests and races, so
+every audio stage has a signal to check. The plan keeps a `voices:` block either way;
+`--silent` ignores the speakers, because each shot's words are still the clock and the
+caption text. The rest of the pipeline is identical.
 
 ## Layout
 
@@ -40,7 +57,7 @@ studio/            the pipeline: Python package + `studio` CLI
   plan.py          schema of an episode's single planning file (plan.yaml)
   series.py        schema of a series (look, grid, palette, cast, sets)
   clock.py         plan + measured voice word timings -> build/clock.json (the only time source)
-  voice.py         per-shot narration: mock stand-in or local TTS + word timings
+  voice.py         per-shot narration: local TTS, silent, or mock stand-in + word timings
   providers/       gateway providers (qwen_tts.py: Qwen3-TTS CustomVoice, 9 preset speakers)
   render.py        validates logical frames (180x320, one per film frame), 6x nearest upscale
   finish.py        burns captions, mixes sound, encodes episode.mp4
@@ -66,8 +83,9 @@ uv run pytest
 uv run ruff check studio tests
 ```
 
-A plain `uv sync` installs the pipeline without the voice stack; `studio voice --mock`
-still exercises every stage there.
+A plain `uv sync` installs the pipeline without the voice stack. There,
+`studio voice --silent` makes the film with score and sound effects only, and
+`studio voice --mock` (an audible tone) still exercises every stage.
 
 ## Make an episode
 
@@ -77,8 +95,9 @@ An episode is a folder `episodes/<name>/` with `script.md`, `sources.md`, `plan.
 ```sh
 uv run studio check  episodes/<name>                  # validate plan against series
 uv run studio voice  episodes/<name>                  # real local TTS (free)
+uv run studio voice  episodes/<name> --silent         # no narration: score + sound effects
 uv run studio voice  episodes/<name> --dry-run        # price/validate without the model
-uv run studio voice  episodes/<name> --mock           # free stand-in voice
+uv run studio voice  episodes/<name> --mock           # audible stand-in (tests, races)
 uv run studio clock  episodes/<name>                  # -> build/clock.json
 # run episodes/<name>/scenes/ ... -> build/frames/*.png or build/logical.mp4 at 180x320
 uv run studio render episodes/<name>                  # check grid + count, 6x nearest -> build/picture.mp4
@@ -96,7 +115,8 @@ uv run studio qa     episodes/<name>                  # format / motion / audio;
 - **`studio`** does everything deterministic or mechanical: voice synthesis, the clock,
   frame-contract checks, nearest upscale and encode, captions, sound mix, QA numbers,
   caching and budget. It imposes format and timing, not aesthetics.
-- **You** approve gates: script before drawing, film after watching.
+- **You** approve gates and choices: the script before drawing, the voice route (local
+  model or no narration) before the voice stage, and the film after watching.
 
 Scene code reads `build/clock.json` and writes 180x320 frames, one per film frame, to
 `build/frames/*.png` or `build/logical.mp4`. Never draw at 1080x1920; the pipeline upscales.
@@ -107,6 +127,10 @@ Scene code reads `build/clock.json` and writes 180x320 frames, one per film fram
 (`vivian`, `serena`, `uncle_fu`, `dylan`, `eric`, `ryan`, `aiden`, `ono_anna`, `sohee`)
 with an optional natural-language `instruct:`. Each shot names its `speaker:` (default
 `narrator`). There is no fixed default speaker — the episode's author chooses.
+
+The `voices:` block is part of the plan even when you chose no narration
+(`studio voice --silent`); the silent route ignores the speakers but keeps each shot's
+words for the clock and the captions.
 
 ## Racing models on the studio (optional)
 

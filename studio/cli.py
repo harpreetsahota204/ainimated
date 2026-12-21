@@ -9,8 +9,9 @@ Commands:
   CustomVoice model and writes the voice WAV and word transcript to
   ``build/voice/``. Real synthesis is the default because the model is local
   and free; ``--dry-run`` prices the clips without running the model,
-  ``--mock`` writes a free stand-in voice, and ``--device cpu`` runs off Apple
-  Silicon.
+  ``--mock`` writes a free stand-in voice, ``--silent`` writes a silent
+  narration track (score and sound effects only, no model needed), and
+  ``--device cpu`` runs off Apple Silicon.
 - ``studio clock EPISODE``: times the plan against the measured voice and
   writes ``build/clock.json``.
 - ``studio render EPISODE``: validates the episode's logical frames
@@ -51,7 +52,7 @@ from studio.providers.base import ProviderError
 from studio.providers.qwen_tts import MODEL_ID, QwenTTSProvider
 from studio.qa import qa_video
 from studio.render import RenderError, render
-from studio.voice import mock_voice, real_voice
+from studio.voice import mock_voice, real_voice, silent_voice
 from studio.words import load_words
 
 # The package is installed in editable mode from the repo, so its parent is the repo root.
@@ -125,22 +126,38 @@ def _load_clock_or_exit(episode: Episode) -> Clock:
 
 
 def cmd_voice(args: argparse.Namespace) -> None:
-    """Writes the voice WAV and word transcript to ``build/voice/``."""
-    if args.mock and (args.dry_run or args.spend):
-        sys.exit("choose one route: --mock (free stand-in) or the real voice (default)")
+    """Writes the voice WAV and word transcript to ``build/voice/``.
+
+    The routes are the real local model (default), ``--dry-run`` (price only),
+    ``--mock`` (free audible stand-in for tests and races) and ``--silent``
+    (no narration: score and sound effects only, no model needed).
+    """
+    routes = [flag for flag, on in (("--mock", args.mock), ("--silent", args.silent)) if on]
+    if len(routes) > 1:
+        sys.exit(f"choose one route: {' or '.join(routes)}, or the real voice (default)")
+    if routes and (args.dry_run or args.spend):
+        sys.exit(f"{routes[0]} cannot be combined with --dry-run or --spend; choose one route")
     if args.dry_run and args.spend:
         sys.exit("--dry-run and --spend contradict each other; real voice is the default")
     episode = _load_or_exit(args.episode)
     voice_dir = episode.build / "voice"
-    if args.mock:
+    if args.mock or args.silent:
+        voice_path = voice_dir / "voice.wav"
+        words_path = voice_dir / "words.json"
         try:
-            result = mock_voice(episode.plan, voice_dir / "voice.wav", voice_dir / "words.json")
+            if args.silent:
+                stand_in = silent_voice(episode.plan, voice_path, words_path)
+            else:
+                stand_in = mock_voice(episode.plan, voice_path, words_path)
         except ValueError as error:
             sys.exit(f"voice failed: {error}")
+        label = "silent" if args.silent else "mock"
         print(
-            f"wrote {result.voice_path} (mock): {result.words} words, "
-            f"{result.duration_seconds:.2f} s"
+            f"wrote {stand_in.voice_path} ({label}): {stand_in.words} words, "
+            f"{stand_in.duration_seconds:.2f} s"
         )
+        if args.silent:
+            print("no narration: the film carries the score and sound effects only")
         return
     try:
         real = real_voice(
@@ -294,10 +311,17 @@ def build_parser() -> argparse.ArgumentParser:
     check.add_argument("episode", type=Path)
     check.set_defaults(handler=cmd_check)
 
-    voice = commands.add_parser("voice", help="synthesize the voice WAV and word transcript")
+    voice = commands.add_parser(
+        "voice", help="write the narration (or silent) WAV and transcript"
+    )
     voice.add_argument("episode", type=Path)
     voice.add_argument(
         "--mock", action="store_true", help="use the deterministic stand-in voice"
+    )
+    voice.add_argument(
+        "--silent",
+        action="store_true",
+        help="no narration: a silent voice track, so the film is score and sound effects only",
     )
     voice.add_argument(
         "--dry-run",

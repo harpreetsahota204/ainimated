@@ -27,6 +27,9 @@ I want to race two or more AI coding models on making a pixel-art short film, us
    - the story or idea for the film (one sentence or a few; it must be a true story we can source)
    - how long the film should be (default 30 seconds)
    - the aesthetic: the look, palette, recurring cast and sets I want
+   - the voice for the final film: narrate with the local Qwen3-TTS model (free,
+     on-device, one-time ~4.5 GB download) or no narration at all (score and sound
+     effects only). The race itself always uses the free mock voice either way.
    - the budget per lane and the total (default $2 per lane). Get an explicit yes from me before running anything that spends.
 
 4. Make a custom pack. Copy ainimated/raceway-pack/shorts to a folder I own, e.g. ~/raceway-packs/<slug>/, and edit only that copy:
@@ -48,8 +51,8 @@ I want to race two or more AI coding models on making a pixel-art short film, us
 
 - Clones `ainimated` (the studio) and `raceway` (the race harness) next to each
   other, and checks that your tools and Nexus model routes are ready.
-- Asks you about the models, story, length, look and budget before anything
-  spends. Nothing runs until you say yes.
+- Asks you about the models, story, length, look, voice route and budget before
+  anything spends. Nothing runs until you say yes.
 - Copies the task pack into a folder you own and rewrites its series file with
   your look, palette, cast and sets.
 - Runs the race: each model gets an identical workspace and budget, directs the
@@ -58,5 +61,7 @@ I want to race two or more AI coding models on making a pixel-art short film, us
   side by side.
 
 The race uses the free mock voice, so it costs only the models' own tokens. For
-a polished final film with the real local voice, use the `ainimated` by-hand
-path in the [README](README.md).
+a polished final film, use the `ainimated` by-hand path in the
+[README](README.md) — there you make the voice choice for real: the local
+Qwen3-TTS model, or `studio voice --silent` for a film carried by its score and
+sound effects.
