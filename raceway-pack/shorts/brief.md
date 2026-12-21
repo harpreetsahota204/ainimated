@@ -47,7 +47,8 @@ point of every pin. Give each pin a distinct composition, a named ambient-motion
 quiet, high-contrast place for any important text. Do not use full-frame animated dither to
 satisfy the motion check.
 
-Retain review evidence under `episodes/race/build/review/`: a delivery-resolution `poster.png`,
+Run `uv run studio review episodes/race` after the film exists: it writes the review evidence
+under `episodes/race/build/review/` — a delivery-resolution `poster.png`,
 one settled delivery-resolution still per pin under `pins/` (named by shot and pin), `sheet_*.png`
 contact sheets plus `manifest.txt` (one line per tile: `<shot>.<pin> frame <n>`), an
 `overview.png` rhythm sheet, and frame strips under `transitions/` for every take join. The gate
@@ -73,6 +74,7 @@ comparing lanes afterward.
     # run your scene code (any language) -> build/frames/*.png or build/logical.mp4 at 180x320
     uv run studio render episodes/race           # checks grid + frame count, 6x nearest upscale -> build/picture.mp4
     uv run studio finish episodes/race           # burns captions, mixes sound -> episodes/race/episode.mp4
+    uv run studio review episodes/race           # measured craft report + the gate's review evidence
     uv run studio qa episodes/race               # format / motion / audio checks; must pass
 
 ## Hard rules
@@ -106,7 +108,8 @@ Run this and fix everything it reports:
 
     uv run studio qa episodes/race
 
-The harness runs `studio check`, the narration length and the film QA after
-your turn. If something fails, you get another turn with the report.
+The harness runs `studio check`, the narration length, the review evidence and
+the film QA after your turn. If something fails, you get another turn with the
+report.
 
 Your budget is $budget for model calls. The run stops when it is spent.

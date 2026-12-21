@@ -49,6 +49,7 @@ Both must pass.
 - `studio/cli.py` — every pipeline command and its arguments.
 - `studio/plan.py`, `studio/series.py` — the two schemas everything validates against.
 - `studio/render.py`, `studio/finish.py`, `studio/qa.py` — the frame contract and film checks.
+- `studio/review.py` — measured craft review (motion, cadence, composition, captions) and evidence.
 - `studio/gateway.py` — the single door to paid providers; `studio/providers/` holds them.
 - `tests/test_pipeline.py` — end-to-end tests on a tiny episode fixture; copy its pattern.
 - `episodes/000-smoke/` — working reference episode (`plan.yaml`, `scenes/render.py`).

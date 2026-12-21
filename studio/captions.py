@@ -5,6 +5,8 @@ actually read) and their times come from the voice transcript, aligned
 token-for-token with the same diff the clock uses so a misheard word still
 gets its slot's time. Captions never cross a shot boundary
 (one idea per shot) and are chunked to stay readable at phone size.
+``plan.captions.size`` chooses the glyph scale: ``normal`` (1x, up to six
+words per caption) or ``large`` (2x, up to three words).
 
 Entry points:
 - ``build_captions``: plan + heard word tokens -> ``list[Caption]`` in film time

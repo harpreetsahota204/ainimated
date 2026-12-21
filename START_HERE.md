@@ -30,6 +30,8 @@ I want to race two or more AI coding models on making a pixel-art short film, us
    - the voice for the final film: narrate with the local Qwen3-TTS model (free,
      on-device, one-time ~4.5 GB download) or no narration at all (score and sound
      effects only). The race itself always uses the free mock voice either way.
+   - the caption size for the final film: normal (42 px cap, up to six words per caption)
+     or large (84 px, up to three words and more of the frame). Race lanes use normal.
    - the budget per lane and the total (default $2 per lane). Get an explicit yes from me before running anything that spends.
 
 4. Make a custom pack. Copy ainimated/raceway-pack/shorts to a folder I own, e.g. ~/raceway-packs/<slug>/, and edit only that copy:
@@ -51,17 +53,17 @@ I want to race two or more AI coding models on making a pixel-art short film, us
 
 - Clones `ainimated` (the studio) and `raceway` (the race harness) next to each
   other, and checks that your tools and Nexus model routes are ready.
-- Asks you about the models, story, length, look, voice route and budget before
-  anything spends. Nothing runs until you say yes.
+- Asks you about the models, story, length, look, voice route, caption size and
+  budget before anything spends. Nothing runs until you say yes.
 - Copies the task pack into a folder you own and rewrites its series file with
   your look, palette, cast and sets.
 - Runs the race: each model gets an identical workspace and budget, directs the
-  film itself, and is checked against the studio's QA after every turn.
+  film itself, and is checked against the studio's plan, review evidence and QA
+  after every turn.
 - Hands you a `compare.html` page with each model's film, transcript and cost
   side by side.
 
 The race uses the free mock voice, so it costs only the models' own tokens. For
 a polished final film, use the `ainimated` by-hand path in the
-[README](README.md) — there you make the voice choice for real: the local
-Qwen3-TTS model, or `studio voice --silent` for a film carried by its score and
-sound effects.
+[README](README.md) — there you make the voice and caption choices for real: the
+local Qwen3-TTS model or `studio voice --silent`, and normal or large captions.

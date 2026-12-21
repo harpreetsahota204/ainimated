@@ -4,15 +4,15 @@
 
 The shorts studio: turns one true story into a vertical (1080x1920) pixel-art short film,
 drawn entirely by code. An episode carries its own scene code; a small Python package —
-`studio` — does the voice, timing, frame validation, upscaling, captions, sound and QA
-around it.
+`studio` — does the voice, timing, frame validation, upscaling, captions, sound, review
+and QA around it.
 
 Studio is **standalone and self-contained**. It has no API keys, no account and no
 dependency on Nexus or any hosted service. The only model it can use is a local voice
 model (Qwen3-TTS CustomVoice), which runs on your machine and costs nothing; you may also
-choose a film with no narration. The picture is drawn by code. It runs offline once its
-dependencies are installed — the optional `studio music search|fetch` step is the only
-network call, and it only saves a local file.
+choose a film with no narration. The picture is drawn by code. Apart from the one-time
+voice-model download and the optional `studio music search|fetch` step, it runs offline;
+the music step only saves a local file.
 
 ## Start here
 
@@ -168,7 +168,8 @@ before the human watch. The report is the floor, not the verdict.
   and measurements, QA numbers, caching and budget. It imposes format, timing and measured
   craft floors, not aesthetics.
 - **You** approve gates and choices: the script before drawing, the voice route (local
-  model or no narration) before the voice stage, and the film after watching.
+  model or no narration) and caption size before the voice/finish stages, and the film
+  after watching.
 
 Scene code reads `build/clock.json` and writes 180x320 frames, one per film frame, to
 `build/frames/*.png` or `build/logical.mp4`. Never draw at 1080x1920; the pipeline upscales.

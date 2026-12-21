@@ -2,8 +2,9 @@
 
 This ffmpeg build has no libass or drawtext, and pixel-art captions should be
 crisp bitmap blocks anyway: glyphs are drawn at the logical grid resolution
-(one font pixel = one logical pixel) and upscaled with the picture, so every
-letter lands on the same visible pixel grid as the art.
+(one font pixel becomes a scale×scale block; scale 1 by default, 2 for large
+captions) and upscaled with the picture, so every letter lands on the same
+visible pixel grid as the art.
 
 Entry points: ``text_width``, ``draw_text``. Used by ``studio.captions``
 (``burn_caption``) in the finish stage.
