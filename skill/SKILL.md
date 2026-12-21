@@ -56,7 +56,12 @@ Read the reference for the stage you are on — each one is short:
    muxes the sound mix into `episodes/<name>/episode.mp4`. With a `music:` block it uses
    that track as the bed (ducked under the voice, carved around cues); otherwise the
    synthesized score.
-7. **QA** — `uv run studio qa episodes/<name>` writes `build/qa.json` and exits non-zero on a
+7. **Review** — `uv run studio review episodes/<name>` writes evidence and a measured craft
+   report to `build/review/` (motion coherence, redraw share, cadence, composition
+   repetition, caption overflow/contrast/size). Read `report.md` and the sheets, fix every
+   failure, then get the independent critic from `references/qa.md`. Re-run once after
+   fixes; `--strict` also fails warnings.
+8. **QA** — `uv run studio qa episodes/<name>` writes `build/qa.json` and exits non-zero on a
    failed check. Fix and re-run until it passes, then **human gate: the film is watched.**
 
 ## Hard rules
@@ -81,7 +86,7 @@ Read the reference for the stage you are on — each one is short:
 
 ## What exists today
 
-- `studio setup | check | voice [--dry-run|--mock|--silent] | clock | render | finish | qa | spend`
+- `studio setup | check | voice [--dry-run|--mock|--silent] | clock | render | finish | review | qa | spend`
 - `studio music search|fetch` — CC0 track fetch (network, one-time, like `studio setup`):
   an episode-relative `music:` block; the synth bed remains the offline default
 - `series/shorts/series.yaml` — the look contract (`look`, `lens`, `grid`, palette, cast)

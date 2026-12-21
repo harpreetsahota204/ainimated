@@ -21,6 +21,9 @@ Commands:
   ``<episode>/episode.mp4``.
 - ``studio qa EPISODE``: runs the format/motion/audio checks on the finished
   film and writes ``build/qa.json``.
+- ``studio review EPISODE``: measures craft — motion coherence, composition
+  repetition, cadence and caption legibility — and writes review evidence plus
+  ``build/review/report.md`` and ``review.json``.
 - ``studio music search|fetch``: finds CC0 audio on Openverse and downloads one
   track plus a ``CREDITS.md``. These and the one-time voice model fetch are the
   only commands that use the network; the film pipeline itself reads local files.
@@ -56,6 +59,7 @@ from studio.providers.base import ProviderError
 from studio.providers.qwen_tts import MODEL_ID, QwenTTSProvider
 from studio.qa import qa_video
 from studio.render import RenderError, render
+from studio.review import ReviewError, review_episode
 from studio.voice import mock_voice, real_voice, silent_voice
 from studio.words import load_words
 
@@ -290,6 +294,28 @@ def cmd_qa(args: argparse.Namespace) -> None:
         sys.exit(1)
 
 
+def cmd_review(args: argparse.Namespace) -> None:
+    """Measures craft, writes review evidence, and exits nonzero on a failure."""
+    episode = _load_or_exit(args.episode)
+    clock = _load_clock_or_exit(episode)
+    try:
+        result = review_episode(episode, clock)
+    except (ReviewError, OSError, RuntimeError, ValueError) as error:
+        sys.exit(f"review failed: {error}")
+    report = result.report
+    print(
+        f"review: {len(report.findings)} checks, {len(report.failures)} failed, "
+        f"{len(report.warnings)} warnings"
+    )
+    for finding in report.failures:
+        print(f"FAIL {finding.check}: {finding.detail}")
+    for finding in report.warnings:
+        print(f"WARN {finding.check}: {finding.detail}")
+    print(f"evidence: {result.report_path}")
+    if report.failures or (args.strict and report.warnings):
+        sys.exit(1)
+
+
 def cmd_music_search(args: argparse.Namespace) -> None:
     """Prints CC0 tracks from Openverse for a query."""
     try:
@@ -400,6 +426,17 @@ def build_parser() -> argparse.ArgumentParser:
     qa_cmd.add_argument("episode", type=Path)
     qa_cmd.add_argument("--video", type=Path, help="film to check (default: EPISODE/episode.mp4)")
     qa_cmd.set_defaults(handler=cmd_qa)
+
+    review_cmd = commands.add_parser(
+        "review", help="measure craft and write review evidence to build/review"
+    )
+    review_cmd.add_argument("episode", type=Path)
+    review_cmd.add_argument(
+        "--strict",
+        action="store_true",
+        help="exit nonzero on warnings as well as failures",
+    )
+    review_cmd.set_defaults(handler=cmd_review)
 
     music = commands.add_parser("music", help="find and fetch a CC0 music bed (network)")
     music_commands = music.add_subparsers(required=True, dest="music_command")

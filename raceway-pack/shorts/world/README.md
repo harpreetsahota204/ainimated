@@ -5,11 +5,12 @@ starts. It is the task's environment, not the harness's — the engine never
 imports from it.
 
 - `studio/` — a small Python package + CLI (`studio check`, `studio voice
-  --mock`, `studio clock`, `studio render`, `studio finish`, `studio qa`,
-  `studio spend`). It validates the plan, produces the stand-in voice, times
-  the plan into `build/clock.json`, checks the logical frames (180x320, one
-  per film frame), upscales nearest 6x, burns captions, mixes sound, and runs
-  the format / motion / audio QA. Paid calls would go through one gateway
+  --mock`, `studio clock`, `studio render`, `studio finish`, `studio review`,
+  `studio qa`, `studio spend`). It validates the plan, produces the stand-in
+  voice, times the plan into `build/clock.json`, checks the logical frames
+  (180x320, one per film frame), upscales nearest 6x, burns captions, mixes
+  sound, writes measured review evidence and craft checks, and runs the
+  format / motion / audio QA. Paid calls would go through one gateway
   (dry-run by default, content-addressed cache, spend ledger); nothing in this
   task spends money.
 - `series/demo/` — the demo series: the pixel-art look contract, grid, palette,

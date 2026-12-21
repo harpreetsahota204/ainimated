@@ -66,9 +66,10 @@ studio/            the pipeline: Python package + `studio` CLI
   captions.py      caption timing/wrapping; pixelfont.py: 5x7 bitmap font
   sound.py         cue synthesis, voice ducking, -14 LUFS loudnorm
   qa.py            format / motion / audio checks -> build/qa.json
+  review.py        measured craft review (motion, cadence, composition, text) -> build/review
   transcribe.py    faster-whisper word timings (optional `voice` extra)
   gateway.py, cache.py, ledger.py   the only path to model calls (dry-run, cache, ledger)
-  cli.py           `studio setup | check | voice | clock | render | finish | qa | spend`
+  cli.py           `studio setup | check | voice | clock | render | finish | review | qa | spend`
 series/shorts/     the series: look contract, grid, palette, recurring cast and sets
 episodes/000-smoke/ working reference episode: plan and scenes/render.py
 raceway-pack/shorts/ task pack for the raceway harness (brief, gate, world with a studio copy)
@@ -104,10 +105,37 @@ uv run studio clock  episodes/<name>                  # -> build/clock.json
 # run episodes/<name>/scenes/ ... -> build/frames/*.png or build/logical.mp4 at 180x320
 uv run studio render episodes/<name>                  # check grid + count, 6x nearest -> build/picture.mp4
 uv run studio finish episodes/<name>                  # captions + sound -> episodes/<name>/episode.mp4
+uv run studio review episodes/<name>                  # craft evidence + report -> build/review
 uv run studio qa     episodes/<name>                  # format / motion / audio; exits 1 on failure
 ```
 
 `episodes/000-smoke/` is the reference: read its `plan.yaml` and `scenes/render.py`.
+
+## Review
+
+`studio qa` proves the film is technically valid; `studio review` asks whether it reads.
+It is deterministic and offline — measurements plus retained stills, not opinions:
+
+```sh
+uv run studio review episodes/<name>            # writes build/review/report.md
+uv run studio review episodes/<name> --strict   # exit 1 on warnings too
+```
+
+It writes `poster.png`, one still per pin, contact sheets with `manifest.txt`, an
+`overview.png` rhythm sheet and transition strips, all under `build/review/`, for the agent
+and the human to inspect. The checks:
+
+- **Motion:** coherent movement vs high-frequency churn (animated dither/redrawing), the
+  share of shots that redraw most of the frame, and a film with no motion at all.
+- **Cadence:** long pin gaps and overlong shots.
+- **Composition:** near-duplicate pin stills, reported rather than failed (callbacks are
+  legitimate).
+- **Captions:** overflow past the safe margin, contrast against the pixels behind the text,
+  delivered cap height, and whether the opening carries text.
+
+Failures exit nonzero; warnings are advisory unless `--strict`. Read `report.md` and the
+sheets, fix the failures, then run the independent critic in `skill/references/qa.md`
+before the human watch. The report is the floor, not the verdict.
 
 ## Who does what
 
@@ -115,8 +143,9 @@ uv run studio qa     episodes/<name>                  # format / motion / audio;
   `plan.yaml` (shots, pins, sound cues, voices, cast, sets), and the scene code that draws
   every frame. It may use any language or stack.
 - **`studio`** does everything deterministic or mechanical: voice synthesis, the clock,
-  frame-contract checks, nearest upscale and encode, captions, sound mix, QA numbers,
-  caching and budget. It imposes format and timing, not aesthetics.
+  frame-contract checks, nearest upscale and encode, captions, sound mix, review evidence
+  and measurements, QA numbers, caching and budget. It imposes format, timing and measured
+  craft floors, not aesthetics.
 - **You** approve gates and choices: the script before drawing, the voice route (local
   model or no narration) before the voice stage, and the film after watching.
 

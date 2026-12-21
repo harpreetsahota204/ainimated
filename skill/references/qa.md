@@ -16,6 +16,27 @@ numbers, writes `build/qa.json`, and exits non-zero if any check fails.
 Fix the cause and re-run `studio render` / `studio finish` / `studio qa`. Don't lower a
 threshold to make a check pass. A passing report is the floor, not the verdict.
 
+## Measured review
+
+`uv run studio review episodes/<name>` asks whether the film reads, not just whether it is
+valid. It is deterministic and offline: measurements plus retained stills, no model calls.
+It writes `build/review/report.md` (human), `review.json` (agent) and the evidence set under
+`build/review/` — poster, one still per pin, contact sheets with `manifest.txt`, an overview
+rhythm sheet, and transition strips.
+
+Read the report and the sheets before judging. The checks:
+
+- **Motion:** the high-frequency share of change (animated dither or redrawing counted as
+  motion), the share of shots that redraw most of the frame every few frames, and a film
+  with no motion at all. Held stills are reported, not failed: a deliberate hold is valid.
+- **Cadence:** long pin gaps and overlong shots.
+- **Composition:** near-duplicate pin stills by perceptual hash, reported rather than failed.
+- **Captions:** overflow past the safe margin, contrast against the pixels behind the text,
+  delivered cap height, and whether the opening carries text.
+
+Failures exit nonzero; `--strict` also fails warnings. Fix the failures and re-run. The
+measured report is a floor for the critic and the human watch, not a substitute for either.
+
 ## Voice honesty
 
 The voice route is a user choice made before the voice stage:
@@ -31,7 +52,8 @@ The voice route is a user choice made before the voice stage:
 
 ## Evidence before judgment
 
-Retain and inspect the review outputs described in `references/render.md`. At minimum:
+`studio review` generates the review evidence described in `references/render.md`; inspect
+it rather than reconstructing the film from its MP4. At minimum:
 
 - The frame-zero poster and a first-three-seconds hook sheet.
 - Settled full-resolution stills for the wide, close-up, cutaway, hero, and final frames, plus
@@ -111,6 +133,7 @@ uv run studio voice episodes/<name> --mock     # audible stand-in (tests, races)
 uv run studio clock episodes/<name>     # build/clock.json
 uv run studio render episodes/<name>    # build/picture.mp4
 uv run studio finish episodes/<name>    # episode.mp4
+uv run studio review episodes/<name>    # build/review/report.md + evidence
 uv run studio qa episodes/<name>        # build/qa.json
 uv run studio spend episodes/<name>     # ledger totals
 ```

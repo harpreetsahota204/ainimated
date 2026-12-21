@@ -65,10 +65,10 @@ frames out of order, must produce identical pixels.
   preceding frames, the renderer is carrying hidden state.
 - Render a small sample forward and backward and compare pixels before the full render.
 
-## Review outputs are part of the scene code
+## Review outputs
 
-Do not make review depend on reconstructing a film from its MP4. The scene renderer should
-retain, under `build/review/`:
+`uv run studio review episodes/<name>` generates these from the rendered frames, so review
+does not depend on reconstructing a film from its MP4. Under `build/review/`:
 
 - `poster.png` — frame zero at delivery resolution, nearest-neighbour upscaled.
 - `pins/` — one settled delivery-resolution PNG per pin, named by shot and pin (e.g. `S1-1.png`).

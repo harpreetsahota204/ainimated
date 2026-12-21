@@ -306,6 +306,35 @@ def _wrap_caption(text: str, max_width: int) -> list[str]:
     return lines
 
 
+def caption_layout(
+    text: str, logical: tuple[int, int]
+) -> tuple[list[str], list[tuple[int, int, int, int]]]:
+    """Lays out one burned caption on the logical grid without drawing it.
+
+    ``studio.review`` uses this to measure text size, overflow and the
+    background behind each line; ``burn_caption`` uses the same layout so the
+    measured boxes are exactly what the film shows.
+
+    Args:
+        text: caption text as written in the plan.
+        logical: logical grid ``(width, height)``.
+
+    Returns:
+        The wrapped lines and one ``(x, y, width, height)`` box per line, in
+        logical pixels.
+    """
+    width, height = logical
+    lines = _wrap_caption(text, width - 2 * CAPTION_MARGIN_X)
+    line_height = pixelfont.GLYPH_H + CAPTION_LINE_GAP
+    top = height - CAPTION_BOTTOM - line_height * len(lines) + CAPTION_LINE_GAP
+    boxes: list[tuple[int, int, int, int]] = []
+    for index, line in enumerate(lines):
+        line_width = pixelfont.text_width(line)
+        x = max(CAPTION_MARGIN_X, (width - line_width) // 2)
+        boxes.append((x, top + index * line_height, line_width, pixelfont.GLYPH_H))
+    return lines, boxes
+
+
 def burn_caption(frame: np.ndarray, text: str) -> None:
     """Draws one caption onto a logical-resolution RGB frame, in place.
 
@@ -318,10 +347,6 @@ def burn_caption(frame: np.ndarray, text: str) -> None:
         text: caption text as written in the plan.
     """
     height, width = frame.shape[0], frame.shape[1]
-    lines = _wrap_caption(text, width - 2 * CAPTION_MARGIN_X)
-    line_height = pixelfont.GLYPH_H + CAPTION_LINE_GAP
-    top = height - CAPTION_BOTTOM - line_height * len(lines) + CAPTION_LINE_GAP
-    for index, line in enumerate(lines):
-        x = max(CAPTION_MARGIN_X, (width - pixelfont.text_width(line)) // 2)
-        y = top + index * line_height
+    lines, boxes = caption_layout(text, (width, height))
+    for line, (x, y, _, _) in zip(lines, boxes, strict=True):
         pixelfont.draw_text(frame, line, x, y, CAPTION_FILL, outline=CAPTION_OUTLINE)
