@@ -24,9 +24,23 @@ PACK = Path(__file__).resolve().parents[1] / "shorts"
 
 def _run(workspace: Path, *args: str) -> None:
     """Runs one pipeline command in the lane workspace, failing loudly on error."""
-    subprocess.run(
-        ["uv", "run", *args], cwd=workspace, check=True, capture_output=True, text=True
-    )
+    subprocess.run(["uv", "run", *args], cwd=workspace, check=True, capture_output=True, text=True)
+
+
+def _add_review_evidence(workspace: Path) -> None:
+    """Adds the required review artifacts from an already rendered logical frame.
+
+    Args:
+        workspace: Seeded lane workspace containing the example's rendered frames.
+    """
+    review = workspace / "episodes" / "race" / "build" / "review"
+    source = workspace / "episodes" / "race" / "build" / "frames" / "00000.png"
+    for directory in (review / "pins", review / "transitions"):
+        directory.mkdir(parents=True, exist_ok=True)
+        shutil.copy(source, directory / "sample.png")
+    for name in ("poster.png", "overview.png", "sheet_00.png"):
+        shutil.copy(source, review / name)
+    (review / "manifest.txt").write_text("sample: S1.1 frame 0\n")
 
 
 def test_shorts_gate_passes_on_a_valid_episode(tmp_path: Path) -> None:
@@ -42,6 +56,7 @@ def test_shorts_gate_passes_on_a_valid_episode(tmp_path: Path) -> None:
     _run(workspace, "python", "episodes/race/scenes/render.py")
     _run(workspace, "studio", "render", "episodes/race")
     _run(workspace, "studio", "finish", "episodes/race")
+    _add_review_evidence(workspace)
 
     result = race.gate(workspace, pack)
     assert result.passed, result.detail

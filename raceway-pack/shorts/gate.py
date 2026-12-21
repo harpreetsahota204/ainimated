@@ -5,8 +5,9 @@ must exit 0 for the lane to pass:
 
 - ``gate.py check`` — the episode exists, parses, names the demo series, fits
   the word band, loads against its series (schema, sets, cast, sheets), carries
-  scene code, and its rendered ``episode.mp4`` passes ``studio qa`` against a
-  clock that still matches the plan and the voice transcript.
+  scene code, retains review stills and transition strips, and its rendered
+  ``episode.mp4`` passes ``studio qa`` against a clock that still matches the
+  plan and the voice transcript.
 
 Everything here could be done by a human with ``uv run studio ...``; the gate
 just runs it every turn and reports failures back to the model. The word band
@@ -25,6 +26,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path.cwd()))
 
 import yaml  # noqa: E402
+
 from studio.clock import build_clock, load_clock  # noqa: E402
 from studio.episode import load_episode  # noqa: E402
 from studio.qa import qa_video  # noqa: E402
@@ -87,8 +89,26 @@ def check() -> None:
     _check_film(episode)
     print(
         f"ok: episode exists, names the demo series, fits the {SECONDS:.0f}-second word band, "
-        "and the film passes studio qa"
+        "review evidence is present, and the film passes studio qa"
     )
+
+
+def _review_problems() -> list[str]:
+    """Checks that the lane retained visual-review evidence, not only a video.
+
+    Returns:
+        Human-readable missing-artifact messages; empty when the review set exists.
+    """
+    review = EPISODE / "build" / "review"
+    problems: list[str] = []
+    for name in ("poster.png", "overview.png", "manifest.txt"):
+        path = review / name
+        if not path.is_file() or path.stat().st_size == 0:
+            problems.append(f"missing review evidence: {path}")
+    for pattern in ("pins/*.png", "sheet_*.png", "transitions/*.png"):
+        if not any(review.glob(pattern)):
+            problems.append(f"missing review evidence: {review / pattern}")
+    return problems
 
 
 def _check_film(episode: object) -> None:
@@ -119,6 +139,8 @@ def _check_film(episode: object) -> None:
             "missing episodes/race/episode.mp4 — run your scene code, then `uv run studio render "
             "episodes/race` and `uv run studio finish episodes/race`"
         )
+    # Review evidence is required even when the film and clock are otherwise valid.
+    problems.extend(_review_problems())
     if problems:
         for problem in problems:
             print(f"FAIL {problem}")

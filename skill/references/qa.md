@@ -14,9 +14,76 @@ numbers, writes `build/qa.json`, and exits non-zero if any check fails.
   silences.
 
 Fix the cause and re-run `studio render` / `studio finish` / `studio qa`. Don't lower a
-threshold to make a check pass.
+threshold to make a check pass. A passing report is the floor, not the verdict.
 
-## The critic and the human watch
+## Voice honesty
+
+The voice route is a user choice made before the voice stage:
+
+- **Narrated route:** the finished film uses the local Qwen3-TTS read and a measured word
+  transcript. If the read is too slow, adjust the performance or apply a documented,
+  pitch-preserving tempo change and re-transcribe; never reuse stale word timings.
+- **Silent route:** `--silent` is a valid finished film when the user chooses it. The picture,
+  captions, score, and sound effects carry the story.
+- **Mock route:** `--mock` is for tests and races only. Label its report and review copy
+  **MOCK VOICE — NOT NARRATED**. Never call a tone-per-word soundtrack a finished narrated
+  film, and never use mock as a substitute for the user's no-model choice.
+
+## Evidence before judgment
+
+Retain and inspect the review outputs described in `references/render.md`. At minimum:
+
+- The frame-zero poster and a first-three-seconds hook sheet.
+- Settled full-resolution stills for the wide, close-up, cutaway, hero, and final frames.
+- Contact sheets and a 360 px-wide phone sheet for text and focal hierarchy.
+- Frame strips across every take join and every fast action or numerical reveal.
+- The SRT/ASS captions, checked for clipped lines, one-word orphan captions, and captions
+  covering the subject.
+- A deterministic render check and the final `build/qa.json`.
+
+Look at the first and last half-second of every shot. A pin can be correct while the motion
+between pins is broken. If a generic pop/cut detector is confused by dither, inspect the
+implicated strips and report the limitation; do not silence the detector or call every spike
+intentional without looking.
+
+## Sound review is measured too
+
+In addition to loudness:
+
+- Measure the **non-voice** stem's loudest 100 ms. On a narrated film, the payoff should own
+  the strongest non-voice hit, within one frame of its clock cue. A louder outro or unrelated
+  music peak usually means the mix is upside down.
+- If a dramatic pause keeps narration running, call it a **non-voice dropout**, not full-mix
+  silence. Measure and report the stem separately. Do not claim a planned silence passed when
+  the voice was still speaking.
+- Check that the email, impact, or moving part and its cue share the same clock frame.
+
+Audio that was measured but not auditioned must be reported that way.
+
+## The independent critic
+
+Use a fresh reviewer who did not build the film. Give them a compact evidence set rather than
+hundreds of images: the hook sheet, overview, hero and ending, representative problem shots,
+the plan/script, sources, and QA reports. More images are not automatically better; keep the
+set small enough for the reviewer's context.
+
+Ask the reviewer to default to reject and answer:
+
+1. From the frames alone, what is the film's one-sentence message? Does the twist survive?
+2. What is the focal order in the first frame and the hero frame?
+3. Are any names swapped, props wrong for the beat, faces or glyphs occluded, or reads cut
+   before they can register?
+4. Which shots are static tableaux with ambient noise rather than acted scenes?
+5. Do the recurring object, colour role, and transitions make the film feel continuous?
+6. Do the sound measurements put the payoff in the right place?
+7. What are the P0/P1 defects, with filenames or timestamps and measurable fixes? End with
+   `ship` or `one more pass` and the single weakest shot.
+
+Fix the must-fix findings, re-render, and get one re-check. Do not report the film as reviewed
+if the critic was skipped or failed to return a verdict. Preserve the critic's findings and the
+changes in a short delivery note.
+
+## The human watch
 
 QA only checks craft. A film can pass every number and still not be a story.
 

@@ -51,3 +51,30 @@ pipeline upscales nearest 6x so the pixel grid stays exact.
   the transition between takes.
 - Re-running the clock (after a voice change) re-times the whole film — because scene code
   reads `clock.json`, no timing edits are needed.
+
+## Deterministic motion
+
+A frame is a pure function of its clock frame. Rendering the same frame twice, or rendering
+frames out of order, must produce identical pixels.
+
+- Do not use wall-clock time, timers, carried animation state, or unseeded randomness. Derive
+  variation from a seeded hash of the object id and frame.
+- Pass each composition its shot/pin start, end, elapsed frames, and normalized progress.
+  A plan's "push in", "snap", or "rack focus" is not implemented until code changes the frame.
+- Keep simulations precomputed and seekable. If a frame can only be produced by rendering all
+  preceding frames, the renderer is carrying hidden state.
+- Render a small sample forward and backward and compare pixels before the full render.
+
+## Review outputs are part of the scene code
+
+Do not make review depend on reconstructing a film from its MP4. The scene renderer should
+retain, under `build/review/`:
+
+- `poster.png` — frame zero at delivery resolution, nearest-neighbour upscaled.
+- `pins/` — one settled full-resolution PNG per pin, named by shot and pin.
+- `sheet_*.png` — contact sheets with a manifest mapping tiles to shots and frames.
+- `overview.png` — a one-frame-per-second rhythm overview.
+- `transitions/` — frame strips across every take join and each fast, information-bearing move.
+
+Sample pins after their entrance has settled, not at the first frame of a move. Keep the logical
+frames as well; they let a reviewer distinguish source-art defects from encoder artifacts.
