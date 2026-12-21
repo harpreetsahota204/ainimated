@@ -2,7 +2,15 @@
 
 Want to make a pixel-art short film with your coding agent — and race two models
 on the same idea? Paste this prompt into Claude Code (or any coding agent that
-can run shell commands and talk to you):
+can run shell commands and talk to you).
+
+Racing needs three things beyond the studio itself: the Claude Code CLI
+(2.1.281+) on your `PATH`, a Fireworks Nexus account, and at least one model
+registered with Nexus. The CLI requirement is raceway's, not your editor's —
+every race lane is a headless `claude -p` process — so it applies even when you
+paste this prompt into Cursor, Windsurf or another agent. Without Nexus or the
+CLI, skip the race: the by-hand studio path in the [README](README.md) makes a
+film with local narration and needs neither.
 
 ```text
 I want to race two or more AI coding models on making a pixel-art short film, using the ainimated studio and the raceway harness.
@@ -12,7 +20,7 @@ I want to race two or more AI coding models on making a pixel-art short film, us
    - https://github.com/harpreetsahota204/raceway
    Then read ainimated/README.md, ainimated/START_HERE.md, raceway/README.md, and the task pack at ainimated/raceway-pack/shorts (brief.md, task.yaml, and world/series/demo/series.yaml). Treat ainimated/ and raceway/ as read-only references for this run — you may git pull updates, but don't edit them.
 
-2. Check prerequisites: uv, ffmpeg, git, claude (Claude Code 2.1.281+), and `nexus claude status --json`. If a model I want to race isn't registered, tell me the exact `nexus claude on --model <id>` command to run myself. Never spend money without my explicit go-ahead.
+2. Check prerequisites: uv, ffmpeg, git, the Claude Code CLI 2.1.281+ (`claude --version`; run `claude update` if older — raceway runs each lane as a headless `claude -p`, whatever agent or editor you are using), and `nexus claude status --json`. If a model I want to race isn't registered, tell me the exact `nexus claude on --model <id>` command to run myself. Never spend money without my explicit go-ahead.
 
 3. Interview me one topic at a time, waiting for my answer before asking the next:
    - which two (or more) models to race (model ids as registered with Nexus, e.g. kimi-latest[1m], glm-latest[1m])
