@@ -2,11 +2,15 @@
 
 Commands:
 
+- ``studio setup``: downloads the local voice model's weights once, so the
+  first ``voice`` run does not wait for the download.
 - ``studio check EPISODE``: validates ``plan.yaml`` against its series, no voice needed.
 - ``studio voice EPISODE``: narrates each shot with the local Qwen3-TTS
-  CustomVoice model (dry run by default; add ``--spend`` to synthesize) and
-  writes the voice WAV and word transcript to ``build/voice/``. ``--mock``
-  writes a free stand-in voice instead.
+  CustomVoice model and writes the voice WAV and word transcript to
+  ``build/voice/``. Real synthesis is the default because the model is local
+  and free; ``--dry-run`` prices the clips without running the model,
+  ``--mock`` writes a free stand-in voice, and ``--device cpu`` runs off Apple
+  Silicon.
 - ``studio clock EPISODE``: times the plan against the measured voice and
   writes ``build/clock.json``.
 - ``studio render EPISODE``: validates the episode's logical frames
@@ -23,9 +27,9 @@ episode, see the separate ``raceway`` harness and its shorts task pack.
 
 An episode is a folder under ``episodes/`` holding ``plan.yaml`` (plus its own
 scene code, in any language, that draws logical-resolution frames); its series
-lives under ``series/``. Paid outputs (the cloned voice) go through the gateway
-to the repo-wide ``cache/``; generated files go to ``<episode>/build/``. The
-renderer itself is code and spends nothing.
+lives under ``series/``. Model outputs (today, the local voice) go through the
+gateway to the repo-wide ``cache/``; generated files go to ``<episode>/build/``.
+The renderer itself is code and spends nothing.
 """
 
 from __future__ import annotations
@@ -44,7 +48,7 @@ from studio.episode import Episode, EpisodeError, load_episode
 from studio.finish import FinishError, finish
 from studio.ledger import Ledger
 from studio.providers.base import ProviderError
-from studio.providers.qwen_tts import QwenTTSProvider
+from studio.providers.qwen_tts import MODEL_ID, QwenTTSProvider
 from studio.qa import qa_video
 from studio.render import RenderError, render
 from studio.voice import mock_voice, real_voice
@@ -80,6 +84,19 @@ def _load_or_exit(root: Path) -> Episode:
         sys.exit(f"{root}: {error}")
 
 
+def cmd_setup(args: argparse.Namespace) -> None:
+    """Downloads the local voice model's weights for later synthesis."""
+    provider = QwenTTSProvider(revision=args.revision)
+    try:
+        snapshot = provider.download()
+    except ProviderError as error:
+        sys.exit(f"setup failed: {error}")
+    revision = provider.revision or "the model's default revision"
+    print(f"voice model ready: {MODEL_ID} ({revision})")
+    print(f"weights: {snapshot}")
+    print("next: uv run studio voice episodes/<name>  (add --dry-run to price only)")
+
+
 def cmd_check(args: argparse.Namespace) -> None:
     """Validates the plan against its series and prints its shape."""
     plan = _load_or_exit(args.episode).plan
@@ -109,6 +126,10 @@ def _load_clock_or_exit(episode: Episode) -> Clock:
 
 def cmd_voice(args: argparse.Namespace) -> None:
     """Writes the voice WAV and word transcript to ``build/voice/``."""
+    if args.mock and (args.dry_run or args.spend):
+        sys.exit("choose one route: --mock (free stand-in) or the real voice (default)")
+    if args.dry_run and args.spend:
+        sys.exit("--dry-run and --spend contradict each other; real voice is the default")
     episode = _load_or_exit(args.episode)
     voice_dir = episode.build / "voice"
     if args.mock:
@@ -126,8 +147,8 @@ def cmd_voice(args: argparse.Namespace) -> None:
             episode.plan,
             Cache(REPO_ROOT / "cache"),
             Ledger(episode.root / "ledger.jsonl"),
-            QwenTTSProvider(),
-            spend=args.spend,
+            QwenTTSProvider(device=args.device, revision=args.revision),
+            spend=not args.dry_run,
             words_path=voice_dir / "words.json",
             voice_path=voice_dir / "voice.wav",
             asr_model=args.asr_model,
@@ -137,7 +158,8 @@ def cmd_voice(args: argparse.Namespace) -> None:
     if real.dry_run:
         print(
             f"dry run: {real.shots} voice clips would be synthesized with "
-            f"{', '.join(real.speakers)} (local model, $0); pass --spend to synthesize"
+            f"{', '.join(real.speakers)} (local model, $0); "
+            "run without --dry-run to synthesize"
         )
         return
     print(
@@ -261,6 +283,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="studio", description=__doc__.splitlines()[0])
     commands = parser.add_subparsers(required=True, dest="command")
 
+    setup = commands.add_parser("setup", help="download the local voice model's weights")
+    setup.add_argument(
+        "--revision",
+        help="Hugging Face commit, branch or tag to fetch (default: model's default revision)",
+    )
+    setup.set_defaults(handler=cmd_setup)
+
     check = commands.add_parser("check", help="validate an episode's plan.yaml")
     check.add_argument("episode", type=Path)
     check.set_defaults(handler=cmd_check)
@@ -271,9 +300,24 @@ def build_parser() -> argparse.ArgumentParser:
         "--mock", action="store_true", help="use the deterministic stand-in voice"
     )
     voice.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="price the voice clips without running the local model",
+    )
+    voice.add_argument(
         "--spend",
         action="store_true",
-        help="call the local voice model (costs $0; default dry run)",
+        help="deprecated: real synthesis is already the default",
+    )
+    voice.add_argument(
+        "--device",
+        choices=("mps", "cpu"),
+        default="mps",
+        help="torch device for the local model (default: mps; use cpu off Apple Silicon)",
+    )
+    voice.add_argument(
+        "--revision",
+        help="Hugging Face commit, branch or tag to load (default: model's default revision)",
     )
     voice.add_argument(
         "--asr-model",

@@ -1,4 +1,4 @@
-"""Append-only record of every model call an episode paid for (or tried to).
+"""Append-only record of every model call an episode made (or tried to).
 
 One JSON object per line in ``<episode>/ledger.jsonl``. The gateway appends an
 entry for each generated or failed call; cache hits and dry runs cost nothing

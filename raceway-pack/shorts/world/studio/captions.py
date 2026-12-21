@@ -24,7 +24,7 @@ from dataclasses import asdict, dataclass
 import numpy as np
 
 from studio import pixelfont
-from studio.clock import _align
+from studio.clock import align_words
 from studio.plan import Plan
 from studio.providers.base import JSONValue
 from studio.words import TimedToken, tokenize
@@ -107,7 +107,7 @@ def build_captions(plan: Plan, heard: list[TimedToken]) -> list[Caption]:
         shot_words.append(words)
         for word in words:
             script.extend(tokenize(word))
-    spans, _ = _align(script, heard)
+    spans, _ = align_words(script, heard)
 
     # Resolve each display word to the span of its tokens, then chunk per shot.
     raw: list[tuple[str, float, float]] = []

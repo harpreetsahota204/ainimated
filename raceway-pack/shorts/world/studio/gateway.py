@@ -1,6 +1,6 @@
 """The only path from the pipeline to a model API.
 
-Every stage that needs a model output (today, the cloned voice) builds a
+Every stage that needs a model output (today, the local voice) builds a
 ``GenerationRequest`` and calls ``Gateway.run``. In order, the gateway:
 
 1. returns the cached output if this exact request was made before (free);

@@ -22,11 +22,13 @@ and runs a race for you.
 ## Requirements
 
 - Python 3.12+, [`uv`](https://docs.astral.sh/uv/), and `ffmpeg` on `PATH`
-- For the real voice (`--spend`): `uv sync --extra voice`, which pulls in
-  `qwen-tts`, `soundfile`, `torch` and `faster-whisper`. The provider defaults to
-  Apple Silicon (`mps`); on other hardware pass `device="cpu"` when constructing
-  `QwenTTSProvider`. Without the extra, `studio voice --mock` gives a free stand-in voice
-  and the whole pipeline still runs.
+- For the voice: `uv sync --extra voice` pulls in `qwen-tts`, `soundfile`, `torch`
+  and `faster-whisper`; `uv run studio setup` then downloads the ~4.5 GB model
+  once. The model runs locally and costs $0. It defaults to Apple Silicon (`mps`);
+  `studio voice --device cpu` runs it on other hardware. To pin a model revision,
+  pass the same `--revision <commit>` to `studio setup` and `studio voice`. Without the
+  extra, `studio voice --mock` gives a free stand-in voice and the whole pipeline still
+  runs.
 
 ## Layout
 
@@ -44,7 +46,7 @@ studio/            the pipeline: Python package + `studio` CLI
   qa.py            format / motion / audio checks -> build/qa.json
   transcribe.py    faster-whisper word timings (optional `voice` extra)
   gateway.py, cache.py, ledger.py   the only path to model calls (dry-run, cache, ledger)
-  cli.py           `studio check | voice | clock | render | finish | qa | spend`
+  cli.py           `studio setup | check | voice | clock | render | finish | qa | spend`
 series/shorts/     the series: look contract, grid, palette, recurring cast and sets
 episodes/000-smoke/ working reference episode: plan and scenes/render.py
 raceway-pack/shorts/ task pack for the raceway harness (brief, gate, world with a studio copy)
@@ -55,11 +57,14 @@ tests/             pytest suite for the pipeline
 ## Install and test
 
 ```sh
-uv sync                              # base deps (pydantic, pyyaml, pillow, numpy)
-uv sync --extra voice                # adds faster-whisper, qwen-tts, soundfile
+uv sync --extra voice                # full install: pipeline + local voice
+uv run studio setup                  # fetch the voice model weights once (~4.5 GB)
 uv run pytest
 uv run ruff check studio tests
 ```
+
+A plain `uv sync` installs the pipeline without the voice stack; `studio voice --mock`
+still exercises every stage there.
 
 ## Make an episode
 
@@ -68,8 +73,9 @@ An episode is a folder `episodes/<name>/` with `script.md`, `sources.md`, `plan.
 
 ```sh
 uv run studio check  episodes/<name>                  # validate plan against series
+uv run studio voice  episodes/<name>                  # real local TTS (free)
+uv run studio voice  episodes/<name> --dry-run        # price/validate without the model
 uv run studio voice  episodes/<name> --mock           # free stand-in voice
-uv run studio voice  episodes/<name> --spend          # real local TTS (dry-run without --spend)
 uv run studio clock  episodes/<name>                  # -> build/clock.json
 # run episodes/<name>/scenes/ ... -> build/frames/*.png or build/logical.mp4 at 180x320
 uv run studio render episodes/<name>                  # check grid + count, 6x nearest -> build/picture.mp4

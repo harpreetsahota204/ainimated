@@ -1,7 +1,7 @@
 """Content-addressed store for every output a provider produced.
 
-Paid outputs live here, in the repo's ``cache/`` folder, not in an episode's
-disposable ``build/`` folder, so deleting a build never throws money away. The
+Provider outputs live here, in the repo's ``cache/`` folder, not in an episode's
+disposable ``build/`` folder, so deleting a build never loses model work. The
 key covers everything that changes the output (provider, model, prompt, params
 and the bytes of each input file), so an identical request is a free cache hit
 and any real change is a new entry. Only ``studio.gateway`` writes here.
@@ -36,7 +36,7 @@ def request_key(provider_name: str, request: GenerationRequest) -> str:
     """Computes the cache key for a request sent to a given provider.
 
     ``stage`` is deliberately excluded: the same prompt asked for by two stages
-    is the same output and should be paid for once. Inputs are keyed by content,
+    is the same output and should be produced once. Inputs are keyed by content,
     not path, so re-exporting an identical input file is still a hit.
 
     Args:

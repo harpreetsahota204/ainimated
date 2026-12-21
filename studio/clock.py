@@ -221,7 +221,7 @@ def build_clock(plan: Plan, heard: list[TimedToken]) -> Clock:
         script.extend(tokens)
 
     # 2. Align to the transcript; fail early if the voice says something else.
-    spans, verbatim = _align(script, heard)
+    spans, verbatim = align_words(script, heard)
     match_ratio = sum(verbatim) / len(script)
     if match_ratio < MIN_MATCH:
         missing = _unheard_phrases(script, verbatim)
@@ -313,10 +313,13 @@ def _anchor_frame(
     return frame
 
 
-def _align(
+def align_words(
     script: list[str], heard: list[TimedToken]
 ) -> tuple[list[tuple[float, float]], list[bool]]:
     """Assigns a ``(start, end)`` time in seconds to every script token.
+
+    Shared by the clock and the caption builder so pins and captions agree on
+    every word's time, even when the ASR misheard one.
 
     Args:
         script: the plan's narration tokens.

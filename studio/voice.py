@@ -7,7 +7,7 @@ narration plus a faster-whisper JSON transcript at ``build/voice/words.json``):
   shot's ``speaker`` (so the episode's author picks a voice for any character).
   Each shot is synthesized through the gateway (cache, budget, ledger), the
   shots are joined into one narration WAV, and faster-whisper measures the word
-  timings.
+  timings. ``studio voice`` runs this by default; ``--dry-run`` prices it only.
 - ``mock_voice``: a deterministic stand-in that speaks the plan's words at a
   fixed pace with a soft tone per word — the ``--mock`` flag.
 
@@ -35,9 +35,8 @@ from studio.sound import SAMPLE_RATE, place, read_wav, tone, write_wav
 # Silence between two shots' voice clips, so consecutive shots breathe.
 SHOT_GAP_S: float = 0.35
 
-# The series' measured narration pace (2.7 words per second): the word band
-# gates and the mock voice both use it, so a mock-timed film runs at the same
-# speed the real voice will.
+# The series' measured narration pace (2.7 words per second): the mock voice
+# uses it, so a mock-timed film runs at the same speed the real voice will.
 PACE_WPS: float = 2.7
 # A spoken word fills most of its slot; the rest is the gap to the next word.
 WORD_FILL: float = 0.8
@@ -147,7 +146,7 @@ class RealVoiceResult:
         shots: number of shot clips synthesized.
         speakers: preset speakers used, in shot order.
         duration_seconds: length of the narration WAV.
-        dry_run: True when nothing was synthesized (no ``--spend``).
+        dry_run: True when nothing was synthesized (a ``--dry-run``).
     """
 
     voice_path: Path

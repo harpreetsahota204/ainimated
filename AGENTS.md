@@ -16,7 +16,8 @@ for what `studio` is and what each module does. If you are making an episode, us
   fragments.
 - **The pipeline calls no hosted model API.** Model calls go through `studio.gateway`
   (dry-run by default, cache, ledger); the only model is the local, free voice.
-  `studio voice` without `--spend` is a dry run.
+  `studio voice` synthesizes by default; `--dry-run` prices only and `--mock` is the
+  free stand-in.
 - **No fixed default voice.** Voices are chosen per episode/character in `plan.yaml`.
 
 ## Before finishing any change

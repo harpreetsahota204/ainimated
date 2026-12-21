@@ -14,7 +14,7 @@ Read the reference for the stage you are on — each one is short:
 | Reference | Read it for |
 |---|---|
 | `references/story.md` | script, narration voice, sourcing, the retell test |
-| `references/look.md` | the pixel-art aesthetic: grid, dither, colour, motion, what reads amateur |
+| `references/look.md` | the hi-bit pixel-art aesthetic: grid, cel-shaded volume, colour, motion, what reads amateur |
 | `references/render.md` | writing the episode's scene code (any language) and its frame contract |
 | `references/finish.md` | captions, sound cues, the sound mix |
 | `references/qa.md` | the automated checks, the critic, the human watch |
@@ -26,13 +26,15 @@ Read the reference for the stage you are on — each one is short:
    draw anything.**
 2. **Plan** — write `plan.yaml` (takes → shots → pins anchored to narration words, `sfx`
    cues). Validate with `uv run studio check episodes/<name>`.
-3. **Voice** — `uv run studio voice episodes/<name>` (dry run by default; add `--spend` to
-   synthesize with the local Qwen3-TTS CustomVoice model, $0). Each shot is spoken by its
+3. **Voice** — `uv run studio voice episodes/<name>` synthesizes with the local Qwen3-TTS
+   CustomVoice model ($0; `--dry-run` only prices, `--mock` gives a free stand-in voice,
+   `--device cpu` runs off Apple Silicon). If the model is not installed yet, run
+   `uv sync --extra voice` then `uv run studio setup` once. Each shot is spoken by its
    `speaker:` from the plan's `voices:` block: choose any of the nine preset speakers
    (`vivian`, `serena`, `uncle_fu`, `dylan`, `eric`, `ryan`, `aiden`, `ono_anna`, `sohee`)
    for the narrator or any character, with an optional `instruct:` style direction.
-   `--mock` gives a free stand-in voice. Then `uv run studio clock episodes/<name>` writes
-   `build/clock.json` — the single time source.
+   Then `uv run studio clock episodes/<name>` writes `build/clock.json` — the single time
+   source.
 4. **Scene code** — write the episode's scene code in `episodes/<name>/scenes/` in whatever
    language or stack you choose. It reads `build/clock.json` and draws logical 180x320
    frames into `build/frames/*.png` (or `build/logical.mp4`), one per film frame.
@@ -57,10 +59,11 @@ Read the reference for the stage you are on — each one is short:
 - **Stay inside `episodes/<name>/`.** Do not edit `studio/`, `series/`, or other episodes.
 - **The pipeline calls no hosted model API.** The picture is code and costs $0; the voice is
   a local model and costs $0. Model calls go through the gateway (dry-run by default).
+  `studio voice` synthesizes by default; `--dry-run` prices only and `--mock` is the stand-in.
 
 ## What exists today
 
-- `studio check | voice [--spend|--mock] | clock | render | finish | qa | spend`
+- `studio setup | check | voice [--dry-run|--mock] | clock | render | finish | qa | spend`
 - `series/shorts/series.yaml` — the look contract (`look`, `lens`, `grid`, palette, cast)
 - `episodes/000-smoke/` — the working reference: `plan.yaml` and `scenes/render.py`. Read it
   before writing your own scene code.

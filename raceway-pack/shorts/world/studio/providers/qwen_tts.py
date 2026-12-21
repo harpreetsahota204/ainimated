@@ -1,16 +1,18 @@
 """Local TTS provider: Qwen3-TTS-12Hz-1.7B-CustomVoice, one of 9 preset voices.
 
 Runs fully locally on Apple Silicon through PyTorch MPS (bfloat16, eager
-attention). Each request speaks one text with one preset speaker and optional
-style instruction, and produces a 48 kHz mono PCM16 WAV (the model outputs
-24 kHz; ffmpeg resamples) so ``studio.sound.mix_sound`` can place it directly.
+attention) or on CPU. Each request speaks one text with one preset speaker and
+optional style instruction, and produces a 48 kHz mono PCM16 WAV (the model
+outputs 24 kHz; ffmpeg resamples) so ``studio.sound.mix_sound`` can place it
+directly.
 
 Called by the voice stage (``studio.voice``) through ``studio.gateway``; the
 gateway handles cache, budget and ledger, so this module only talks to the
 model. The optional ``voice`` extra provides ``qwen-tts``, ``soundfile`` and
 ``torch``; imports are lazy so the rest of the studio runs without them.
 
-Entry point: ``QwenTTSProvider.generate``.
+Entry points: ``QwenTTSProvider.generate`` and ``QwenTTSProvider.download``
+(the latter backs ``studio setup``, which fetches the weights once at install).
 """
 
 from __future__ import annotations
@@ -22,6 +24,10 @@ from pathlib import Path
 from studio.providers.base import GenerationRequest, ProviderError
 
 MODEL_ID: str = "Qwen/Qwen3-TTS-12Hz-1.7B-CustomVoice"
+
+# Set to a Hugging Face commit hash to pin the weights for reproducible
+# installs. ``None`` follows the model repository's current default revision.
+MODEL_REVISION: str | None = None
 
 # The model's preset speakers (case-insensitive; the model reports lowercase).
 SPEAKERS: tuple[str, ...] = (
@@ -50,9 +56,16 @@ class QwenTTSProvider:
 
     name: str = "qwen3-tts-customvoice"
 
-    def __init__(self, device: str = "mps") -> None:
-        """Creates the provider; ``device`` is ``mps`` (Apple Silicon) or ``cpu``."""
+    def __init__(self, device: str = "mps", revision: str | None = None) -> None:
+        """Creates the provider.
+
+        Args:
+            device: ``mps`` (Apple Silicon) or ``cpu``.
+            revision: Hugging Face commit, branch or tag to load; defaults to
+                ``MODEL_REVISION`` (then the repository's default revision).
+        """
         self.device = device
+        self.revision = MODEL_REVISION if revision is None else revision
         self._model: object | None = None
 
     def extension(self, request: GenerationRequest) -> str:
@@ -76,13 +89,45 @@ class QwenTTSProvider:
                 "run `uv sync --extra voice`"
             ) from error
         dtype = torch.bfloat16 if self.device == "mps" else torch.float32
-        self._model = Qwen3TTSModel.from_pretrained(
-            MODEL_ID,
-            device_map=self.device,
-            dtype=dtype,
-            attn_implementation="eager",
-        )
+        kwargs: dict[str, object] = {
+            "device_map": self.device,
+            "dtype": dtype,
+            "attn_implementation": "eager",
+        }
+        if self.revision:
+            kwargs["revision"] = self.revision
+        self._model = Qwen3TTSModel.from_pretrained(MODEL_ID, **kwargs)
         return self._model
+
+    def download(self, revision: str | None = None) -> Path:
+        """Fetches the model snapshot into the Hugging Face cache without loading it.
+
+        ``studio setup`` calls this once at install time so the first real
+        synthesis does not have to wait for a multi-gigabyte download. Re-running
+        it is cheap when the snapshot is already cached.
+
+        Args:
+            revision: a Hugging Face commit, branch or tag; defaults to the
+                provider's revision (and then the repository's default).
+
+        Returns:
+            The local snapshot directory.
+
+        Raises:
+            ProviderError: the voice extra is missing or the download fails.
+        """
+        try:
+            from huggingface_hub import snapshot_download
+        except ImportError as error:
+            raise ProviderError(
+                "downloading the voice model needs the optional voice extra: "
+                "run `uv sync --extra voice`"
+            ) from error
+        try:
+            path = snapshot_download(repo_id=MODEL_ID, revision=revision or self.revision)
+        except Exception as error:  # huggingface_hub raises several network/HTTP types
+            raise ProviderError(f"could not download {MODEL_ID}: {error}") from error
+        return Path(path)
 
     def generate(self, request: GenerationRequest, out_path: Path) -> float:
         """Synthesizes one request to a 48 kHz mono PCM16 WAV and returns 0.0.

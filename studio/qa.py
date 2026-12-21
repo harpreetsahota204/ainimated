@@ -41,7 +41,8 @@ ANALYSIS_WIDTH: int = 192
 FREEZE_EPS: float = 0.25
 # Seconds of stillness before a freeze is reported (a sub-second hold is intended).
 FREEZE_MIN_SECONDS: float = 0.5
-# Loudness target and limits from the delivery spec.
+# Loudness target and limits from the delivery spec. The true-peak limit sits
+# one dB above the sound stage's -2 dBTP target, leaving room for mastering variance.
 TARGET_LUFS: float = -14.0
 LUFS_TOLERANCE: float = 1.0
 MAX_TRUE_PEAK_DBTP: float = -1.0

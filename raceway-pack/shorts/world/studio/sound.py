@@ -34,8 +34,8 @@ from studio.plan import Plan
 
 SAMPLE_RATE: int = 48_000
 
-# 112.5 BPM is the house tempo: half-beat steps fall on exact 16-frame beats at
-# 30 fps, so the bed lines up with cuts without drift.
+# 112.5 BPM is the house tempo: at 30 fps (the plan default) half-beat steps
+# fall on exact 16-frame beats, so the bed lines up with cuts without drift.
 DEFAULT_BPM: float = 112.5
 
 # Linear gain applied to every plan cue; cue gains sit around 0.10-0.16.
