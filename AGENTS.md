@@ -31,6 +31,9 @@ for what `studio` is and what each module does. If you are making an episode, us
 - **Caption size is the user's choice.** Ask for `normal` (42 px cap, up to six words) or
   `large` (84 px, up to three words) and record `captions: {size: ...}` in `plan.yaml`; the
   finish and review stages both honor it.
+- **Look proof before the full render.** Render frame 0, a pin from up to four spread shots
+  and the last frame, run `studio lookproof`, and inspect both sheets before rendering every
+  frame. It is the cheapest place to catch an aesthetic problem.
 - **Review before the human gate.** `studio review EPISODE` writes measured craft checks and
   retained evidence to `build/review/`; fix its failures, then get the independent critic,
   then the human watch. The report is measurements, not a verdict.
@@ -49,7 +52,7 @@ Both must pass.
 - `studio/cli.py` — every pipeline command and its arguments.
 - `studio/plan.py`, `studio/series.py` — the two schemas everything validates against.
 - `studio/render.py`, `studio/finish.py`, `studio/qa.py` — the frame contract and film checks.
-- `studio/review.py` — measured craft review (motion, cadence, composition, captions) and evidence.
+- `studio/lookproof.py`, `studio/review.py` — the pre-render look proof and the measured craft review.
 - `studio/gateway.py` — the single door to paid providers; `studio/providers/` holds them.
 - `tests/test_pipeline.py` — end-to-end tests on a tiny episode fixture; copy its pattern.
 - `episodes/000-smoke/` — working reference episode (`plan.yaml`, `scenes/render.py`).

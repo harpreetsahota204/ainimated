@@ -24,7 +24,8 @@ It writes `build/review/report.md` (human), `review.json` (agent) and the eviden
 `build/review/` — poster, one still per pin, contact sheets with `manifest.txt`, an overview
 rhythm sheet, and transition strips.
 
-Read the report and the sheets before judging. The checks:
+Before the full render, `studio lookproof` is the cheap visual gate: read its full and phone
+sheets and fix the composition first. Review then measures the finished film. The checks:
 
 - **Motion:** the high-frequency share of change (animated dither or redrawing counted as
   motion), the share of shots that redraw most of the frame every few frames, and a film

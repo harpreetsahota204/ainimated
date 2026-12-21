@@ -84,13 +84,14 @@ studio/            the pipeline: Python package + `studio` CLI
   providers/       gateway providers (qwen_tts.py: Qwen3-TTS CustomVoice, 9 preset speakers)
   render.py        validates logical frames (180x320, one per film frame), 6x nearest upscale
   finish.py        burns captions, mixes sound, encodes episode.mp4
+  lookproof.py     tiles the early proof frames into full-scale and phone sheets
   captions.py      caption timing/wrapping; pixelfont.py: 5x7 bitmap font
   sound.py         cue synthesis, voice ducking, -14 LUFS loudnorm
   qa.py            format / motion / audio checks -> build/qa.json
   review.py        measured craft review (motion, cadence, composition, text) -> build/review
   transcribe.py    faster-whisper word timings (optional `voice` extra)
   gateway.py, cache.py, ledger.py   the only path to model calls (dry-run, cache, ledger)
-  cli.py           `studio setup | check | voice | clock | render | finish | review | qa | spend`
+  cli.py           `studio setup | check | voice | clock | lookproof | render | finish | review | qa | spend`
 series/shorts/     the series: look contract, grid, palette, recurring cast and sets
 episodes/000-smoke/ working reference episode: plan and scenes/render.py
 raceway-pack/shorts/ task pack for the raceway harness (brief, gate, world with a studio copy)
@@ -123,7 +124,9 @@ uv run studio voice  episodes/<name> --silent         # no narration: score + so
 uv run studio voice  episodes/<name> --dry-run        # price/validate without the model
 uv run studio voice  episodes/<name> --mock           # audible stand-in (tests, races)
 uv run studio clock  episodes/<name>                  # -> build/clock.json
-# run episodes/<name>/scenes/ ... -> build/frames/*.png or build/logical.mp4 at 180x320
+# render the proof frames (frame 0, spread pins, last) -> build/frames/*.png
+uv run studio lookproof episodes/<name>               # full + 360 px sheets; inspect before the full render
+# render every frame -> build/frames/*.png or build/logical.mp4 at 180x320
 uv run studio render episodes/<name>                  # check grid + count, 6x nearest -> build/picture.mp4
 uv run studio finish episodes/<name>                  # captions + sound -> episodes/<name>/episode.mp4
 uv run studio review episodes/<name>                  # craft evidence + report -> build/review
@@ -131,6 +134,16 @@ uv run studio qa     episodes/<name>                  # format / motion / audio;
 ```
 
 `episodes/000-smoke/` is the reference: read its `plan.yaml` and `scenes/render.py`.
+
+## Look proof
+
+Before rendering every frame, `studio lookproof episodes/<name>` tiles frame 0, a settled pin
+from up to four spread shots and the last frame into a delivery-scale sheet and a 360 px phone
+sheet, with a checklist at `build/lookproof/lookproof.md`. Read both sheets and answer the
+checklist (focus, read, action, ambient motion, text protection, identity, joins); fix the
+scene code and re-run. Scene code must be able to render a single frame or a short frame list.
+This is the cheapest place to catch an aesthetic problem: one image read, before the full
+render. `--list` prints the default proof frames; `--frames 0,120,300` overrides them.
 
 ## Review
 

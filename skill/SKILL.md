@@ -49,9 +49,15 @@ Read the reference for the stage you are on — each one is short:
 
    Then `uv run studio clock episodes/<name>` writes `build/clock.json` — the single time
    source.
-4. **Scene code** — write the episode's scene code in `episodes/<name>/scenes/` in whatever
-   language or stack you choose. It reads `build/clock.json` and draws logical 180x320
-   frames into `build/frames/*.png` (or `build/logical.mp4`), one per film frame.
+4. **Scene code and look proof** — write the episode's scene code in `episodes/<name>/scenes/`
+   in whatever language or stack you choose. It reads `build/clock.json` and draws logical
+   180x320 frames into `build/frames/*.png` (or `build/logical.mp4`), one per film frame, and
+   it must be able to render a single frame or a short frame list. Run `uv run studio lookproof episodes/<name> --list` for the proof frames (frame 0,
+   a pin from up to four spread shots and the last frame), render them, then run
+   `uv run studio lookproof episodes/<name>`, and read both the full-scale and 360 px sheets
+   plus its checklist. Fix the scene code and re-run until focus, read, action, ambient
+   motion, text protection and character identity hold. **Only then render every frame** — a
+   full render before the look proof is inspected wastes the expensive step.
 5. **Render** — `uv run studio render episodes/<name>` checks the grid and frame count,
    upscales nearest 6x and encodes `build/picture.mp4`.
 6. **Finish** — `uv run studio finish episodes/<name>` burns captions in the pixel font and
@@ -88,7 +94,7 @@ Read the reference for the stage you are on — each one is short:
 
 ## What exists today
 
-- `studio setup | check | voice [--dry-run|--mock|--silent] | clock | render | finish | review | qa | spend`
+- `studio setup | check | voice [--dry-run|--mock|--silent] | clock | lookproof | render | finish | review | qa | spend`
 - `studio music search|fetch` — CC0 track fetch (network, one-time, like `studio setup`):
   an episode-relative `music:` block; the synth bed remains the offline default
 - `series/shorts/series.yaml` — the look contract (`look`, `lens`, `grid`, palette, cast)

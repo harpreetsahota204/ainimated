@@ -57,6 +57,12 @@ requires a still for every pin in the plan. Check that no face, name, or importa
 occluded and that every major reveal has a settled read hold. The `shorts-studio` skill's
 `look.md` and `qa.md` references give the detailed contract.
 
+Before rendering every frame, render frame 0, a settled pin from up to four spread shots and
+the last frame (`uv run studio lookproof episodes/race --list` names them), then run
+`uv run studio lookproof episodes/race`. Read both sheets and its
+checklist, fix the scene code, and re-run. Only then render every frame; your scene code must
+accept a single frame or a short frame list.
+
 The race uses mock voice for a free, reproducible comparison. It is an audible stand-in, not
 speech: any review note must say **MOCK VOICE — NOT NARRATED**. Do not claim real narration or
 auditioned audio in the race report.
@@ -71,7 +77,9 @@ comparing lanes afterward.
     uv run studio check episodes/race
     uv run studio voice episodes/race --mock     # free stand-in voice -> build/voice/voice.wav + words.json
     uv run studio clock episodes/race            # build/clock.json: the only time source
-    # run your scene code (any language) -> build/frames/*.png or build/logical.mp4 at 180x320
+    # render frame 0, a pin from up to four spread shots and the last frame -> build/frames/
+    uv run studio lookproof episodes/race         # inspect the full and phone sheets first
+    # render every frame (any language) -> build/frames/*.png or build/logical.mp4 at 180x320
     uv run studio render episodes/race           # checks grid + frame count, 6x nearest upscale -> build/picture.mp4
     uv run studio finish episodes/race           # burns captions, mixes sound -> episodes/race/episode.mp4
     uv run studio review episodes/race           # measured craft report + the gate's review evidence

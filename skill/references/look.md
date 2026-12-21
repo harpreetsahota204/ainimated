@@ -130,10 +130,15 @@ the shot is under-directed.
 Render a small set with the real scene code before rendering thousands of frames:
 
 1. Frame zero, already finished and carrying the hook.
-2. Three contrasting pins: one wide, one close-up, and one machine/data cutaway.
+2. A settled pin from up to four shots spread across the film — one wide, one close-up and
+   one machine/data cutaway where the story has them.
 3. The hero/result after all motion has settled.
 4. The final frame, which should work as a poster rather than a discarded end card.
 
-Inspect these at full resolution and at 360 px wide. If the focal order, text, identity, or
-silhouette is unclear, fix the shot before the full render. `references/qa.md` lists the
-review evidence required after it.
+Run `uv run studio lookproof episodes/<name> --list` for the proof frames; the scene code
+must be able to render a single frame or a short frame list. Then run
+`uv run studio lookproof episodes/<name>`; it tiles the default set into
+`build/lookproof/sheet_full.png` and `sheet_phone.png`, with the frame manifest and checklist
+in `lookproof.md`. Read both sheets, answer the seven questions, fix the scene code and re-run.
+Only then render every frame. If the focal order, text, identity or silhouette is unclear, the
+full render is wasted work. `references/qa.md` lists the review evidence required after it.

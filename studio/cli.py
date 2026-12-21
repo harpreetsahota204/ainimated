@@ -24,6 +24,9 @@ Commands:
 - ``studio review EPISODE``: measures craft — motion coherence, composition
   repetition, cadence and caption legibility — and writes review evidence plus
   ``build/review/report.md`` and ``review.json``.
+- ``studio lookproof EPISODE``: tiles a few first-pass frames into one
+  delivery-scale sheet and one phone-size sheet, for the visual check before
+  the full render.
 - ``studio music search|fetch``: finds CC0 audio on Openverse and downloads one
   track plus a ``CREDITS.md``. These and the one-time voice model fetch are the
   only commands that use the network; the film pipeline itself reads local files.
@@ -54,6 +57,7 @@ from studio.clock import Clock, build_clock, load_clock
 from studio.episode import Episode, EpisodeError, load_episode
 from studio.finish import FinishError, finish
 from studio.ledger import Ledger
+from studio.lookproof import LookProofError, default_frames, lookproof_episode
 from studio.music import MusicError, fetch_music, search_music
 from studio.providers.base import ProviderError
 from studio.providers.qwen_tts import MODEL_ID, QwenTTSProvider
@@ -294,6 +298,29 @@ def cmd_qa(args: argparse.Namespace) -> None:
         sys.exit(1)
 
 
+def cmd_lookproof(args: argparse.Namespace) -> None:
+    """Tiles a few first-pass frames for the pre-render visual check."""
+    episode = _load_or_exit(args.episode)
+    clock = _load_clock_or_exit(episode)
+    if args.list:
+        print(" ".join(str(frame) for frame in default_frames(clock)))
+        return
+    frames = None
+    if args.frames:
+        try:
+            frames = [int(part) for part in args.frames.split(",") if part.strip()]
+        except ValueError:
+            sys.exit("--frames must be comma-separated frame numbers")
+    try:
+        result = lookproof_episode(episode, clock, frames)
+    except (LookProofError, OSError, ValueError) as error:
+        sys.exit(f"look proof failed: {error}")
+    print(f"frames: {', '.join(str(frame) for frame in result.frames)}")
+    print(f"full: {result.full_path}")
+    print(f"phone: {result.phone_path}")
+    print(f"checklist: {result.readme_path}")
+
+
 def cmd_review(args: argparse.Namespace) -> None:
     """Measures craft, writes review evidence, and exits nonzero on a failure."""
     episode = _load_or_exit(args.episode)
@@ -426,6 +453,21 @@ def build_parser() -> argparse.ArgumentParser:
     qa_cmd.add_argument("episode", type=Path)
     qa_cmd.add_argument("--video", type=Path, help="film to check (default: EPISODE/episode.mp4)")
     qa_cmd.set_defaults(handler=cmd_qa)
+
+    lookproof_cmd = commands.add_parser(
+        "lookproof", help="tile a few frames for the visual check before the full render"
+    )
+    lookproof_cmd.add_argument("episode", type=Path)
+    lookproof_cmd.add_argument(
+        "--frames",
+        help="comma-separated frame numbers (default: frame 0, four spread pins, last frame)",
+    )
+    lookproof_cmd.add_argument(
+        "--list",
+        action="store_true",
+        help="print the default proof frame numbers and exit",
+    )
+    lookproof_cmd.set_defaults(handler=cmd_lookproof)
 
     review_cmd = commands.add_parser(
         "review", help="measure craft and write review evidence to build/review"

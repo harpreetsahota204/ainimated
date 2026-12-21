@@ -65,6 +65,15 @@ frames out of order, must produce identical pixels.
   preceding frames, the renderer is carrying hidden state.
 - Render a small sample forward and backward and compare pixels before the full render.
 
+## Look proof and frame lists
+
+The scene renderer must be able to draw a single frame or a short frame list, not only the
+whole film. `uv run studio lookproof episodes/<name>` renders nothing itself; it reads the
+proof frames (frame zero, a settled pin from up to four spread shots, the last frame) from
+`build/frames/` and tiles them into `build/lookproof/sheet_full.png` and `sheet_phone.png`.
+Accept something like `render.py --frames 0,72,150` (or an environment variable) so the proof
+and the review strips never need the full render.
+
 ## Review outputs
 
 `uv run studio review episodes/<name>` generates these from the rendered frames, so review
