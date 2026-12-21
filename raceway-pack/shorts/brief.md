@@ -39,6 +39,24 @@ on-screen text — never choppy, fragmentary, headline-style, or a list of
 keywords. Read the shots' `words` in order: together they must flow as one
 continuous spoken story.
 
+## Direction and review evidence
+
+A passing film needs a visual rule, not just the right palette. In the plan, name one object or
+shape that recurs across at least three story beats, the accent colour's meaning, and the focal
+point of every pin. Give each pin a distinct composition, a named ambient-motion source, and a
+quiet, high-contrast place for any important text. Do not use full-frame animated dither to
+satisfy the motion check.
+
+Retain review evidence under `episodes/race/build/review/`: a delivery-resolution `poster.png`,
+one settled full-resolution still per pin under `pins/`, contact sheets with a tile manifest,
+an `overview.png` rhythm sheet, and frame strips under `transitions/` for every take join. Check
+that no face, name, or important numeral is occluded and that every major reveal has a settled
+read hold. The `shorts-studio` skill's `look.md` and `qa.md` references give the detailed contract.
+
+The race uses mock voice for a free, reproducible comparison. It is an audible stand-in, not
+speech: any review note must say **MOCK VOICE — NOT NARRATED**. Do not claim real narration or
+auditioned audio in the race report.
+
 ## The pipeline (run these from the workspace root)
 
     uv run studio check episodes/race

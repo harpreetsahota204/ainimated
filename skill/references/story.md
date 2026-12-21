@@ -29,6 +29,20 @@ than the captions on screen, never fragmentary, choppy, headline-style or keywor
 The captions burned on screen may be short and punchy (they're chunks of the script); the
 spoken words are always a complete, speakable sentence. Never write two scripts.
 
+## Dramatic economy
+
+A short needs one hero moment, not a sequence of endings. If a result, quotation, or statistic
+is repeated without changing what the viewer understands, cut the repetition.
+
+- Give the film one numerical or visual comparison that proves the point. Other statistics
+  must create a new turn, not decorate the background.
+- Use a direct quotation only when the speaker's exact words add character or evidence that a
+  paraphrase would lose. Do not interrupt the story to recite the research pack.
+- Put the turn just before the payoff and let the viewer register it. A result that flashes
+  past before its final value has settled is not a payoff.
+- Let the final image answer the opening through a changed object, place, or relationship. Do
+  not append a second moral after the closing line.
+
 ## Length
 
 The series measures narration at **2.7 words per second**. For a 30 s short that's ~81 words
