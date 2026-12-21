@@ -13,15 +13,18 @@ Entry points:
   (``lead_in`` included, frame numbers on the plan's ``fps``).
 - ``to_srt``: external subtitle file.
 - ``to_ass``: styled subtitles for tools that burn ASS (ffmpeg with libass).
-- ``burn_caption``: draws a caption in the pixel bitmap font onto one
-  logical-resolution RGB frame, for ``studio.finish``.
+- ``load_captions``: plan + transcript file -> captions (empty when absent).
+- ``caption_at``: the caption active at a frame.
+- ``caption_layout``: line boxes for measurement, shared with the finish burn.
+- ``burn_caption`` / ``with_caption``: draw a caption onto a logical frame.
 
-Called by the captions stage of the pipeline.
+Used by the finish stage and by ``studio.lookproof`` / ``studio.review``.
 """
 
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+from pathlib import Path
 
 import numpy as np
 
@@ -29,7 +32,7 @@ from studio import pixelfont
 from studio.clock import align_words
 from studio.plan import Plan
 from studio.providers.base import JSONValue
-from studio.words import TimedToken, tokenize
+from studio.words import TimedToken, load_words, tokenize
 
 # Shorts captions stay short: at most six words or 3 s on screen, split at
 # sentence ends and (once a cue has two words) at clause punctuation.
@@ -149,6 +152,33 @@ def build_captions(plan: Plan, heard: list[TimedToken]) -> list[Caption]:
             )
         )
     return captions
+
+
+def load_captions(plan: Plan, words_path: Path) -> list[Caption]:
+    """Loads a film's captions from its transcript, or an empty list without one.
+
+    Args:
+        plan: the episode plan (the words and caption size).
+        words_path: ``build/voice/words.json``.
+
+    Returns:
+        Captions in film order, or empty when the transcript is absent or no
+        longer matches the plan.
+    """
+    if not words_path.is_file():
+        return []
+    try:
+        return build_captions(plan, load_words(words_path))
+    except ValueError:
+        return []
+
+
+def caption_at(captions: list[Caption], frame: int) -> str | None:
+    """Returns the caption text active at a film frame, if any."""
+    for caption in captions:
+        if caption.frame_in <= frame < caption.frame_out:
+            return caption.text
+    return None
 
 
 def _chunk_words(
@@ -343,6 +373,26 @@ def caption_layout(
             (x, top + index * line_height, line_width, pixelfont.GLYPH_H * scale)
         )
     return lines, boxes
+
+
+def with_caption(
+    frame: np.ndarray, caption: str | None, scale: int = 1
+) -> np.ndarray:
+    """Returns a copy with the caption burned in, or the frame when there is none.
+
+    Args:
+        frame: RGB uint8 logical frame; never modified.
+        caption: caption text, or None.
+        scale: integer pixel scale (1 normal, 2 large).
+
+    Returns:
+        The frame, copied and captioned when ``caption`` is set.
+    """
+    if not caption:
+        return frame
+    out = frame.copy()
+    burn_caption(out, caption, scale)
+    return out
 
 
 def burn_caption(frame: np.ndarray, text: str, scale: int = 1) -> None:

@@ -143,6 +143,14 @@ class Clock:
         """Returns the clock as plain JSON-ready data."""
         return asdict(self)
 
+    def shot_at(self, frame: int) -> str:
+        """Returns the shot id containing a film frame, or ``?`` outside it."""
+        for take in self.takes:
+            for shot in take.shots:
+                if shot.start <= frame < shot.end:
+                    return shot.id
+        return "?"
+
 
 def load_clock(path: Path) -> Clock:
     """Reads a ``build/clock.json`` written by ``Clock.to_json``.

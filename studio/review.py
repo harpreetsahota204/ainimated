@@ -48,14 +48,14 @@ from studio.captions import (
     CAPTION_MARGIN_X,
     CAPTION_OUTLINE,
     Caption,
-    build_captions,
-    burn_caption,
+    caption_at,
     caption_layout,
+    load_captions,
+    with_caption,
 )
 from studio.clock import Clock
 from studio.episode import Episode
 from studio.render import RenderError, load_frames, upscale_nearest
-from studio.words import load_words
 
 Status = Literal["pass", "warn", "fail"]
 
@@ -294,7 +294,7 @@ def review_episode(episode: Episode, clock: Clock) -> ReviewResult:
         OSError: an artifact cannot be written.
     """
     frames = _Frames(episode, clock)
-    captions = _load_captions(episode, clock)
+    captions = load_captions(episode.plan, episode.build / "voice" / "words.json")
     review_dir = episode.build / "review"
     review_dir.mkdir(parents=True, exist_ok=True)
 
@@ -326,51 +326,11 @@ def review_episode(episode: Episode, clock: Clock) -> ReviewResult:
 # --------------------------------------------------------------------------- #
 
 
-def _load_captions(episode: Episode, clock: Clock) -> list[Caption]:
-    """Loads the finished film's captions, or an empty list without a transcript.
-
-    Args:
-        episode: the validated episode.
-        clock: the timed film.
-
-    Returns:
-        The captions in film order; empty when ``build/voice/words.json`` is
-        absent or the transcript no longer matches the plan.
-    """
-    words_path = episode.build / "voice" / "words.json"
-    if not words_path.is_file():
-        return []
-    try:
-        return build_captions(episode.plan, load_words(words_path))
-    except ValueError:
-        return []
-
-
-def _caption_at(captions: list[Caption], frame: int) -> str | None:
-    """Returns the caption text active at a film frame, if any."""
-    for caption in captions:
-        if caption.frame_in <= frame < caption.frame_out:
-            return caption.text
-    return None
-
-
 def _delivered(
     frame: np.ndarray, caption: str | None, scale: int, caption_scale: int
 ) -> Image.Image:
     """Burns an active caption, upscales nearest, and returns a delivery image."""
-    frame = frame.copy()
-    if caption:
-        burn_caption(frame, caption, caption_scale)
-    return Image.fromarray(upscale_nearest(frame, scale))
-
-
-def _shot_at(clock: Clock, frame: int) -> str:
-    """Returns the shot id containing a film frame."""
-    for take in clock.takes:
-        for shot in take.shots:
-            if shot.start <= frame < shot.end:
-                return shot.id
-    return "?"
+    return Image.fromarray(upscale_nearest(with_caption(frame, caption, caption_scale), scale))
 
 
 def _write_evidence(
@@ -414,7 +374,7 @@ def _write_evidence(
     def save(number: int, path: Path) -> None:
         """Saves one delivered still at a film frame."""
         still = _delivered(
-            frames.get(number), _caption_at(captions, number), scale, caption_scale
+            frames.get(number), caption_at(captions, number), scale, caption_scale
         )
         still.save(path)
 
@@ -434,12 +394,12 @@ def _write_evidence(
     tile_h = SHEET_TILE * height // width
     sheet = Image.new("RGB", (SHEET_TILE * SHEET_COLUMNS, tile_h * SHEET_ROWS))
     for slot, number in enumerate(sheet_frames):
-        tile = _delivered(frames.get(number), _caption_at(captions, number), scale, caption_scale)
+        tile = _delivered(frames.get(number), caption_at(captions, number), scale, caption_scale)
         tile = tile.resize((SHEET_TILE, tile_h), Image.Resampling.LANCZOS)
         x = (slot % SHEET_COLUMNS) * SHEET_TILE
         y = (slot // SHEET_COLUMNS) * tile.height
         sheet.paste(tile, (x, y))
-        manifest.append(f"sheet_00 tile {slot + 1} frame {number} ({_shot_at(clock, number)})")
+        manifest.append(f"sheet_00 tile {slot + 1} frame {number} ({clock.shot_at(number)})")
     sheet_path = review_dir / "sheet_00.png"
     sheet.save(sheet_path)
     evidence["sheet"] = str(sheet_path)
@@ -449,7 +409,7 @@ def _write_evidence(
     rows = math.ceil(len(per_second) / OVERVIEW_COLUMNS)
     overview = Image.new("RGB", (OVERVIEW_TILE_W * OVERVIEW_COLUMNS, tile_h * rows))
     for slot, number in enumerate(per_second):
-        tile = _delivered(frames.get(number), _caption_at(captions, number), scale, caption_scale)
+        tile = _delivered(frames.get(number), caption_at(captions, number), scale, caption_scale)
         tile = tile.resize((OVERVIEW_TILE_W, tile_h), Image.Resampling.LANCZOS)
         position = (
             (slot % OVERVIEW_COLUMNS) * OVERVIEW_TILE_W,
@@ -466,7 +426,7 @@ def _write_evidence(
         end = min(clock.duration_frames, boundary + TRANSITION_FRAMES_EACH_SIDE + 1)
         strips = [
             _delivered(
-                frames.get(number), _caption_at(captions, number), scale, caption_scale
+                frames.get(number), caption_at(captions, number), scale, caption_scale
             ).resize((OVERVIEW_TILE_W, tile_h), Image.Resampling.LANCZOS)
             for number in range(start, end)
         ]
@@ -908,9 +868,12 @@ def _caption_findings(
     cap_height = pixelfont.GLYPH_H * caption_scale * (episode.plan.size[0] // logical[0])
     findings: list[Finding] = []
 
+    layouts = [
+        (caption, *caption_layout(caption.text, logical, caption_scale))
+        for caption in captions
+    ]
     overflow: list[str] = []
-    for index, caption in enumerate(captions, start=1):
-        lines, boxes = caption_layout(caption.text, logical, caption_scale)
+    for index, (_caption, lines, boxes) in enumerate(layouts, start=1):
         for line, (x, _y, width, _height) in zip(lines, boxes, strict=True):
             if (
                 x < CAPTION_MARGIN_X
@@ -930,10 +893,9 @@ def _caption_findings(
     )
 
     contrasts: list[tuple[float, int, str]] = []
-    for caption in captions:
+    for caption, _lines, boxes in layouts:
         number = min(max(caption.frame_in, 0), clock.duration_frames - 1)
-        line_boxes = caption_layout(caption.text, logical, caption_scale)[1]
-        contrast = _caption_contrast(frames.get(number), line_boxes, logical)
+        contrast = _caption_contrast(frames.get(number), boxes, logical)
         if contrast is not None:
             contrasts.append((contrast, number, caption.text))
     if contrasts:

@@ -21,11 +21,10 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from studio.captions import Caption, build_captions, burn_caption
+from studio.captions import caption_at, load_captions, with_caption
 from studio.clock import Clock
 from studio.episode import Episode
 from studio.render import upscale_nearest
-from studio.words import load_words
 
 # Default proof: frame zero, a pin from four spread shots, and the last frame.
 MAX_FRAMES: int = 6
@@ -135,7 +134,7 @@ def lookproof_episode(
                 f"frame {frame} is outside 0..{clock.duration_frames - 1}"
             )
 
-    paths = {frame: _frame_path(episode, frame) for frame in chosen}
+    paths = {frame: episode.build / "frames" / f"{frame:05d}.png" for frame in chosen}
     missing = [str(path) for path in paths.values() if not path.is_file()]
     if missing:
         raise LookProofError(
@@ -143,7 +142,7 @@ def lookproof_episode(
             + " — render the look-proof frames first (scene code should accept a frame list)"
         )
 
-    captions = _load_captions(episode)
+    captions = load_captions(episode.plan, episode.build / "voice" / "words.json")
     frames_dir = episode.build / "lookproof"
     frames_dir.mkdir(parents=True, exist_ok=True)
     captions_scale = episode.plan.captions.scale
@@ -157,11 +156,10 @@ def lookproof_episode(
                 f"frame {frame} is {logical.shape[1]}x{logical.shape[0]}, "
                 f"want logical {grid_w}x{grid_h}"
             )
-        caption = _caption_at(captions, frame)
-        if caption:
-            logical = logical.copy()
-            burn_caption(logical, caption, captions_scale)
-        delivered = Image.fromarray(upscale_nearest(logical, scale))
+        caption = caption_at(captions, frame)
+        delivered = Image.fromarray(
+            upscale_nearest(with_caption(logical, caption, captions_scale), scale)
+        )
         tiles_full.append(delivered.resize((width // 2, height // 2), Image.Resampling.LANCZOS))
         tiles_phone.append(
             delivered.resize(
@@ -170,7 +168,7 @@ def lookproof_episode(
             )
         )
         caption_note = caption or "(no caption)"
-        rows.append(f"| {frame} | {_shot_at(clock, frame)} | {caption_note} |")
+        rows.append(f"| {frame} | {clock.shot_at(frame)} | {caption_note} |")
 
     full_path = frames_dir / "sheet_full.png"
     phone_path = frames_dir / "sheet_phone.png"
@@ -179,11 +177,6 @@ def lookproof_episode(
     _sheet(tiles_phone).save(phone_path)
     readme_path.write_text(_checklist(episode, chosen, rows, full_path, phone_path))
     return LookProofResult(chosen, full_path, phone_path, readme_path)
-
-
-def _frame_path(episode: Episode, frame: int) -> Path:
-    """Returns the logical PNG path for a frame."""
-    return episode.build / "frames" / f"{frame:05d}.png"
 
 
 def _sheet(tiles: list[Image.Image]) -> Image.Image:
@@ -199,34 +192,6 @@ def _sheet(tiles: list[Image.Image]) -> Image.Image:
         )
         sheet.paste(tile, position)
     return sheet
-
-
-def _load_captions(episode: Episode) -> list[Caption]:
-    """Loads the film's captions, or an empty list without a matching transcript."""
-    words_path = episode.build / "voice" / "words.json"
-    if not words_path.is_file():
-        return []
-    try:
-        return build_captions(episode.plan, load_words(words_path))
-    except ValueError:
-        return []
-
-
-def _caption_at(captions: list[Caption], frame: int) -> str | None:
-    """Returns the caption text active at a frame, if any."""
-    for caption in captions:
-        if caption.frame_in <= frame < caption.frame_out:
-            return caption.text
-    return None
-
-
-def _shot_at(clock: Clock, frame: int) -> str:
-    """Returns the shot id containing a frame."""
-    for take in clock.takes:
-        for shot in take.shots:
-            if shot.start <= frame < shot.end:
-                return shot.id
-    return "?"
 
 
 def _checklist(
