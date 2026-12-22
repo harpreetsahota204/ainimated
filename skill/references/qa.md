@@ -108,9 +108,11 @@ Fix the must-fix findings, re-render, and get one re-check. Do not report the fi
 if the critic was skipped or failed to return a verdict. Preserve the critic's findings and the
 changes in a short delivery note.
 
-In a race lane the critic cannot run: subagents are disabled and no one helps mid-run. Work
-through the seven questions as a self-check, state that an independent critic was unavailable,
-and leave the verdict to the human comparing lanes.
+In a race lane, spawn a fresh subagent as the critic. Subagents inherit the lane's pinned
+model and count toward its spend, so the race stays a fair comparison. If subagents are
+unavailable or the critic fails to return a verdict, work through the seven questions as a
+self-check, state that an independent critic was unavailable, and leave the verdict to the
+human comparing lanes.
 
 ## The human watch
 

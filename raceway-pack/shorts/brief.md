@@ -67,10 +67,12 @@ The race uses mock voice for a free, reproducible comparison. It is an audible s
 speech: any review note must say **MOCK VOICE — NOT NARRATED**. Do not claim real narration or
 auditioned audio in the race report.
 
-A lane is the only reviewer in a race: subagents are disabled and no one helps mid-run, so the
-independent critic in the skill's `qa.md` cannot run here. Answer its seven questions yourself as
-a self-check, say the critic was unavailable, and leave the independent judgment to the human
-comparing lanes afterward.
+No one helps you mid-run, but you may spawn subagents: they inherit your lane's pinned model
+and count toward its spend. Use a fresh subagent as the independent critic from the skill's
+`qa.md` — give it the compact evidence set and its seven reject-by-default questions, and act
+on its verdict. If the critic cannot run, answer the seven questions yourself as a self-check,
+say the critic was unavailable, and leave the independent judgment to the human comparing
+lanes afterward.
 
 ## The pipeline (run these from the workspace root)
 
